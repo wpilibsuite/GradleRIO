@@ -3,7 +3,6 @@ package org.wpilib.gradlerio.deploy;
 import java.io.File;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -14,8 +13,8 @@ import org.wpilib.deployutils.deploy.artifact.PlannedFiles;
 /**
  * Works out whether a planned deploy fits in the free storage on the target.
  *
- * Assumes every checked file is on the same partition as the target directory, so callers
- * should first limit the plan with {@link #under(PlannedFiles, String)}.
+ * Assumes every planned file is on the same partition as the target directory, which holds
+ * on Systemcore since its disk has a single partition.
  *
  * This is kept separate from StorageCheckArtifact so it can be tested without a target.
  */
@@ -23,28 +22,11 @@ public final class StorageCheck {
     private StorageCheck() {
     }
 
-    public static final class Result {
-        private final long availableBytes;
-        private final long requiredBytes;
-
-        public Result(long availableBytes, long requiredBytes) {
-            this.availableBytes = availableBytes;
-            this.requiredBytes = requiredBytes;
-        }
-
-        public long getAvailableBytes() {
-            return availableBytes;
-        }
-
-        /**
-         * Gets the net bytes the deploy adds. Negative if the deploy frees space.
-         *
-         * @return Net required bytes.
-         */
-        public long getRequiredBytes() {
-            return requiredBytes;
-        }
-
+    /**
+     * @param availableBytes Free bytes on the partition.
+     * @param requiredBytes Net bytes the deploy adds. Negative if the deploy frees space.
+     */
+    public record Result(long availableBytes, long requiredBytes) {
         /**
          * A deploy that does not grow usage always fits, since overwritten files are
          * truncated before being rewritten.
@@ -69,29 +51,6 @@ public final class StorageCheck {
     private static boolean isUnder(String path, String root) {
         String prefix = root.endsWith("/") ? root : root + "/";
         return path.equals(root) || path.startsWith(prefix);
-    }
-
-    /**
-     * Keeps only the planned files and cleaned directories under root.
-     *
-     * @param plan The planned files.
-     * @param root The directory whose partition is checked.
-     * @return The filtered plan.
-     */
-    public static PlannedFiles under(PlannedFiles plan, String root) {
-        Map<String, File> files = new LinkedHashMap<>();
-        for (Map.Entry<String, File> entry : plan.getFiles().entrySet()) {
-            if (isUnder(entry.getKey(), root)) {
-                files.put(entry.getKey(), entry.getValue());
-            }
-        }
-        Set<String> cleanedDirs = new HashSet<>();
-        for (String dir : plan.getCleanedDirectories()) {
-            if (isUnder(dir, root)) {
-                cleanedDirs.add(dir);
-            }
-        }
-        return new PlannedFiles(files, cleanedDirs);
     }
 
     /**

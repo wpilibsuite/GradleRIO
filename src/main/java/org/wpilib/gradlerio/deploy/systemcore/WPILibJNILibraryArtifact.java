@@ -68,14 +68,6 @@ public class WPILibJNILibraryArtifact extends FileCollectionArtifact {
     }
 
     @Override
-    protected FileCollection resolveFiles() {
-        if (!configuration.isPresent()) {
-            return super.resolveFiles();
-        }
-        return computeFiles();
-    }
-
-    @Override
     public void deploy(DeployContext arg0) {
 
         super.deploy(arg0);

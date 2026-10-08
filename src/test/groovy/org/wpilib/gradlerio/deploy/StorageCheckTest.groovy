@@ -103,23 +103,6 @@ class StorageCheckTest extends Specification {
         StorageCheck.evaluate(plan, output).get().requiredBytes == 2 * MB
     }
 
-    def "Only files and cleaned directories under the root are kept"() {
-        given:
-        def kept = localFile('kept.jar', 1)
-        def plan = new PlannedFiles([
-            '/home/systemcore/wpilib/classpath/kept.jar': kept,
-            '/home/systemcore-other/skipped.jar'        : localFile('skipped.jar', 1),
-            '/tmp/skipped.bin'                          : localFile('skipped.bin', 1),
-        ], ['/home/systemcore/deploy', '/media/usb'] as Set)
-
-        when:
-        def filtered = StorageCheck.under(plan, '/home/systemcore')
-
-        then:
-        filtered.files == ['/home/systemcore/wpilib/classpath/kept.jar': kept]
-        filtered.cleanedDirectories == ['/home/systemcore/deploy'] as Set
-    }
-
     def "Missing or unusable free space is reported as unknown"() {
         given:
         def plan = PlannedFiles.of(['/home/systemcore/robot.jar': localFile('robot.jar', 1)])
