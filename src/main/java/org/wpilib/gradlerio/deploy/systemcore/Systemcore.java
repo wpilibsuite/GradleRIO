@@ -6,6 +6,7 @@ import org.gradle.api.Project;
 import org.gradle.internal.os.OperatingSystem;
 import org.wpilib.deployutils.deploy.DeployExtension;
 import org.wpilib.deployutils.deploy.target.location.SshDeployLocation;
+import org.wpilib.gradlerio.deploy.StorageCheckArtifact;
 import org.wpilib.gradlerio.deploy.WPILibExtension;
 import org.wpilib.gradlerio.deploy.WPIRemoteTarget;
 import org.wpilib.toolchain.NativePlatforms;
@@ -16,6 +17,7 @@ public class Systemcore extends WPIRemoteTarget {
     private String username = "systemcore";
     private String password = "systemcore";
 
+    private final StorageCheckArtifact storageCheckArtifact;
     private final RobotProgramKillArtifact programKillArtifact;
     private final RobotProgramStartArtifact programStartArtifact;
 
@@ -31,13 +33,23 @@ public class Systemcore extends WPIRemoteTarget {
         // but takes forever to connect, which can happen if the CPU is loaded.
         setTimeout(7);
 
+        storageCheckArtifact = project.getObjects().newInstance(StorageCheckArtifact.class, "storageCheck" + name, this);
         programKillArtifact = project.getObjects().newInstance(RobotProgramKillArtifact.class, "programKill" + name, this);
         programStartArtifact = project.getObjects().newInstance(RobotProgramStartArtifact.class, "programStart" + name, this);
 
+        if (project.hasProperty("skipStorageCheck")) {
+            storageCheckArtifact.setDisabled();
+        }
+
         getTargetPlatform().set(NativePlatforms.systemcore);
 
+        getArtifacts().add(storageCheckArtifact);
         getArtifacts().add(programKillArtifact);
         getArtifacts().add(programStartArtifact);
+    }
+
+    public StorageCheckArtifact getStorageCheckArtifact() {
+        return storageCheckArtifact;
     }
 
     public RobotProgramKillArtifact getProgramKillArtifact() {
