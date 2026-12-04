@@ -20,8 +20,9 @@ class StorageCheckTest extends Specification {
         "A\t${availableMb * 1024}"
     }
 
+    // du -b prints the size in bytes, a tab, then the path
     static String fileLine(String path, long size) {
-        "F\t${size}\t${path}"
+        "${size}\t${path}"
     }
 
     def "New files cost their exact size"() {
@@ -130,7 +131,9 @@ class StorageCheckTest extends Specification {
 
         then:
         script.count('df -Pk .') == 1
-        script.contains("find '/home/systemcore/it'\\''s here' -maxdepth 1 -type f")
-        script.contains("find '/home/systemcore/deploy' -type f")
+        script.contains("find '/home/systemcore/it'\\''s here' -maxdepth 1 -type f -exec du -b {} +")
+        script.contains("find '/home/systemcore/deploy' -type f -exec du -b {} +")
+        // Systemcore's BusyBox find has no -printf
+        !script.contains('-printf')
     }
 }

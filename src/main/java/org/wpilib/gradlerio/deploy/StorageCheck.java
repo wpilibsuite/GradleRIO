@@ -56,9 +56,10 @@ public final class StorageCheck {
     /**
      * Builds a shell script, run from the target directory, that prints one per line:
      * "A\t[available KiB]" for the partition holding the working directory, and
-     * "F\t[size]\t[path]" for every existing file that may be overwritten or deleted.
+     * "[size]\t[path]" for every existing file that may be overwritten or deleted.
      *
-     * Everything goes to stdout, since the SSH session discards stderr.
+     * Systemcore's find is BusyBox, which has no -printf and no stat command, so file sizes come
+     * from du -b. Everything goes to stdout, since the SSH session discards stderr.
      *
      * @param plan The planned files.
      * @return The script.
@@ -73,11 +74,11 @@ public final class StorageCheck {
         script.append("df -Pk . | awk 'NR==2 {print \"A\\t\" $4}'\n");
         for (String dir : fileDirs) {
             script.append("find ").append(quote(dir))
-                .append(" -maxdepth 1 -type f -printf 'F\\t%s\\t%p\\n' 2>/dev/null\n");
+                .append(" -maxdepth 1 -type f -exec du -b {} + 2>/dev/null\n");
         }
         for (String dir : new TreeSet<>(plan.getCleanedDirectories())) {
             script.append("find ").append(quote(dir))
-                .append(" -type f -printf 'F\\t%s\\t%p\\n' 2>/dev/null\n");
+                .append(" -type f -exec du -b {} + 2>/dev/null\n");
         }
         script.append("true\n");
         return script.toString();
@@ -103,12 +104,15 @@ public final class StorageCheck {
         Long availableBytes = null;
         Map<String, Long> remoteSizes = new HashMap<>();
         for (String line : output.split("\n")) {
-            String[] parts = line.split("\t", 3);
+            String[] parts = line.split("\t", 2);
+            if (parts.length != 2) {
+                continue;
+            }
             try {
-                if (parts[0].equals("A") && parts.length == 2) {
+                if (parts[0].equals("A")) {
                     availableBytes = Long.parseLong(parts[1].trim()) * 1024;
-                } else if (parts[0].equals("F") && parts.length == 3) {
-                    remoteSizes.put(parts[2], Long.parseLong(parts[1]));
+                } else {
+                    remoteSizes.put(parts[1], Long.parseLong(parts[0]));
                 }
             } catch (NumberFormatException e) {
                 // Skip malformed lines, such as file names containing newlines
