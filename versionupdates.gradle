@@ -15,6 +15,7 @@ def thirdPartyVersionMap = [
   ejmlVersion: 'ejml',
   quickbufVersion: 'quickbuf',
   gsonVersion: 'gson',
+  libSdlGpuVersion: 'libsdlgpu',
   mrcLibVersion: 'mrclib',
 ]
 

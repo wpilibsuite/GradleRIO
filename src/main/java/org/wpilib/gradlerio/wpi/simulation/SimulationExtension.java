@@ -25,6 +25,7 @@ import org.gradle.nativeplatform.NativeBinarySpec;
 import org.gradle.platform.base.VariantComponentSpec;
 import org.wpilib.gradlerio.simulation.HalSimPair;
 import org.wpilib.gradlerio.wpi.WPIPlugin;
+import org.wpilib.gradlerio.wpi.WPIVersionsExtension;
 
 public class SimulationExtension {
 
@@ -77,17 +78,18 @@ public class SimulationExtension {
     private final ArtifactView releaseArtifactView;
 
     final String desktopPlatform;
-    private final Provider<String> wpilibVersion;
+    private final WPIVersionsExtension versions;
+    private boolean sdlAdded;
     private final Project project;
 
     @Inject
-    public SimulationExtension(Project project, ObjectFactory objects, ProjectLayout layout, Provider<String> wpilibVersion, String desktopPlatform) {
+    public SimulationExtension(Project project, ObjectFactory objects, ProjectLayout layout, WPIVersionsExtension versions, String desktopPlatform) {
         halExtensions = objects.domainObjectContainer(HalSimExtension.class, name -> {
             return objects.newInstance(HalSimExtension.class, name);
         });
 
         this.project = project;
-        this.wpilibVersion = wpilibVersion;
+        this.versions = versions;
         this.desktopPlatform = desktopPlatform;
 
         javaReleaseList = new ArrayList<>();
@@ -160,16 +162,33 @@ public class SimulationExtension {
         HalSimExtension ext = halExtensions.create(name);
         ext.getGroupId().set(groupId);
         ext.getArtifactId().set(artifactId);
-        ext.getVersion().set(wpilibVersion);
-
-        Provider<String> releaseDep = ext.getReleaseDependency(project, this);
-        project.getDependencies().add(releaseConfiguration.getName(), releaseDep);
-        Provider<String> debugDep = ext.getDebugDependency(project, this);
-        project.getDependencies().add(debugConfiguration.getName(), debugDep);
-
-        javaDebugList.add(debugDep);
-        javaReleaseList.add(releaseDep);
+        ext.getVersion().set(versions.getWpilibVersion());
+        addRuntimeDependency(ext.getReleaseDependency(project, this), ext.getDebugDependency(project, this));
+        if (groupId.equals("org.wpilib.halsim") && artifactId.equals("halsim_gui")) {
+            addSdl();
+        }
         return ext;
+    }
+
+    /**
+     * Includes the shared SDL3 runtime for desktop simulation plugins that use SDL directly.
+     * The simulation GUI also requests this runtime.
+     */
+    public void addSdl() {
+        if (sdlAdded) {
+            return;
+        }
+        Provider<String> sdl = versions.getLibSdlGpuVersion().map(version ->
+                "org.wpilib.thirdparty:libsdl-gpu:" + version + ":" + desktopPlatform + "shared");
+        addRuntimeDependency(sdl.map(dep -> dep + "@zip"), sdl.map(dep -> dep + "debug@zip"));
+        sdlAdded = true;
+    }
+
+    private void addRuntimeDependency(Provider<String> releaseDep, Provider<String> debugDep) {
+        project.getDependencies().add(releaseConfiguration.getName(), releaseDep);
+        project.getDependencies().add(debugConfiguration.getName(), debugDep);
+        javaReleaseList.add(releaseDep);
+        javaDebugList.add(debugDep);
     }
 
     public HalSimExtension addGui() {

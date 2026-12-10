@@ -119,6 +119,7 @@ public class WPINativeExtension {
 
         nte.getWpi().configureDependencies(wpiDeps -> {
             wpiDeps.getWpiVersion().set(versions.getWpilibVersion());
+            wpiDeps.getLibSdlGpuVersion().set(versions.getLibSdlGpuVersion());
             wpiDeps.getMrcLibVersion().set(versions.getMrcLibVersion());
         });
 
