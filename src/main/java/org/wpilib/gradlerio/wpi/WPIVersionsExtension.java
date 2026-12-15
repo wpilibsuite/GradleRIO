@@ -17,6 +17,7 @@ public abstract class WPIVersionsExtension {
     private static final String dataLogToolVersion = "2027.0.0-alpha-8";
     private static final String wpicalToolVersion = "2027.0.0-alpha-8";
     private static final String mrcLibVersion = "2027.1.0-alpha-1-116-g5288562";
+    private static final String libSdlGpuVersion = "3.4.12-6";
 
     public abstract Property<String> getWpilibVersion();
 
@@ -29,6 +30,7 @@ public abstract class WPIVersionsExtension {
     public abstract Property<String> getDataLogToolVersion();
     public abstract Property<String> getWpicalToolVersion();
     public abstract Property<String> getMrcLibVersion();
+    public abstract Property<String> getLibSdlGpuVersion();
 
     @Inject
     public WPIVersionsExtension() {
@@ -43,6 +45,7 @@ public abstract class WPIVersionsExtension {
         getDataLogToolVersion().convention(dataLogToolVersion);
         getWpicalToolVersion().convention(wpicalToolVersion);
         getMrcLibVersion().convention(mrcLibVersion);
+        getLibSdlGpuVersion().convention(libSdlGpuVersion);
     }
 
 }
