@@ -16,7 +16,6 @@ import org.gradle.api.Project;
 import org.gradle.api.artifacts.ArtifactView;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.file.FileCollection;
-import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.util.PatternFilterable;
@@ -25,6 +24,7 @@ import org.gradle.nativeplatform.NativeBinarySpec;
 import org.gradle.platform.base.VariantComponentSpec;
 import org.wpilib.gradlerio.simulation.HalSimPair;
 import org.wpilib.gradlerio.wpi.WPIPlugin;
+import org.wpilib.gradlerio.wpi.WPIVersionsExtension;
 
 public class SimulationExtension {
 
@@ -77,17 +77,17 @@ public class SimulationExtension {
     private final ArtifactView releaseArtifactView;
 
     final String desktopPlatform;
-    private final Provider<String> wpilibVersion;
+    private final WPIVersionsExtension versions;
     private final Project project;
 
     @Inject
-    public SimulationExtension(Project project, ObjectFactory objects, ProjectLayout layout, Provider<String> wpilibVersion, String desktopPlatform) {
+    public SimulationExtension(Project project, ObjectFactory objects, WPIVersionsExtension versions, String desktopPlatform) {
         halExtensions = objects.domainObjectContainer(HalSimExtension.class, name -> {
             return objects.newInstance(HalSimExtension.class, name);
         });
 
         this.project = project;
-        this.wpilibVersion = wpilibVersion;
+        this.versions = versions;
         this.desktopPlatform = desktopPlatform;
 
         javaReleaseList = new ArrayList<>();
@@ -160,20 +160,27 @@ public class SimulationExtension {
         HalSimExtension ext = halExtensions.create(name);
         ext.getGroupId().set(groupId);
         ext.getArtifactId().set(artifactId);
-        ext.getVersion().set(wpilibVersion);
+        ext.getVersion().set(versions.getWpilibVersion());
 
-        Provider<String> releaseDep = ext.getReleaseDependency(project, this);
+        addRuntimeDependency(ext.getReleaseDependency(project, this), ext.getDebugDependency(project, this));
+        return ext;
+    }
+
+    private void addRuntimeDependency(Provider<String> releaseDep, Provider<String> debugDep) {
         project.getDependencies().add(releaseConfiguration.getName(), releaseDep);
-        Provider<String> debugDep = ext.getDebugDependency(project, this);
         project.getDependencies().add(debugConfiguration.getName(), debugDep);
 
         javaDebugList.add(debugDep);
         javaReleaseList.add(releaseDep);
-        return ext;
     }
 
     public HalSimExtension addGui() {
-        return addDep("Sim GUI", "org.wpilib.halsim", "halsim_gui");
+        HalSimExtension gui = addDep("Sim GUI", "org.wpilib.halsim", "halsim_gui");
+        // Stage SDL alongside the GUI without adding it to HALSIM_EXTENSIONS.
+        Provider<String> sdl = versions.getLibSdlGpuVersion()
+                .map(version -> "org.wpilib.thirdparty:libsdl-gpu:" + version + ":" + desktopPlatform + "shared");
+        addRuntimeDependency(sdl.map(dep -> dep + "@zip"), sdl.map(dep -> dep + "debug@zip"));
+        return gui;
     }
 
     public HalSimExtension addDriverstation() {
