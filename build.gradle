@@ -15,7 +15,7 @@ repositories {
 }
 
 def gsonVersion = "2.13.1"
-def nativeUtilsVersion = "2027.15.0"
+def nativeUtilsVersion = "2027.16.4"
 
 dependencies {
     api "com.google.code.gson:gson:$gsonVersion"
