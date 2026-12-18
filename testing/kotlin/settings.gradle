@@ -4,7 +4,7 @@ pluginManagement {
     repositories {
         mavenLocal()
         gradlePluginPortal()
-        String wpilibYear = '2027_alpha7'
+        String wpilibYear = '2027'
         File wpilibHome
         if (OperatingSystem.current().isWindows()) {
             String publicFolder = System.getenv('PUBLIC')
@@ -25,7 +25,7 @@ pluginManagement {
             }
         } else {
             def userFolder = System.getProperty("user.home")
-            def homeRoot = new File(userFolder, ".wpilib")
+            def homeRoot = new File(userFolder, OperatingSystem.current().isMacOsX() ? "wpilib" : ".wpilib")
             wpilibHome = new File(homeRoot, wpilibYear)
         }
         def wpilibHomeMaven = new File(wpilibHome, 'maven')

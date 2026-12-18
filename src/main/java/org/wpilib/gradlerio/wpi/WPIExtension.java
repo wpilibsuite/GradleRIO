@@ -36,6 +36,7 @@ public class WPIExtension {
     private final WPIMavenExtension maven;
     private final SimulationExtension sim;
 
+    private Property<String> wpilibVersion;
     private Property<String> wpilibYear;
 
     private final NativePlatforms platforms;
@@ -59,18 +60,20 @@ public class WPIExtension {
         ObjectFactory factory = project.getObjects();
         platforms = new NativePlatforms();
 
+        wpilibVersion = factory.property(String.class);
+        wpilibVersion.convention("2027.1-1");
         wpilibYear = factory.property(String.class);
-        wpilibYear.convention("2027_alpha7");
+        wpilibYear.convention(wpilibVersion.get().substring(0,4));
 
         wpilibHome = factory.directoryProperty().fileProvider(project.provider(WPIExtension::computeHomeRoot))
-                .dir(wpilibYear);
+            .dir(wpilibYear);
 
         versions = factory.newInstance(WPIVersionsExtension.class);
 
         project.getPlugins().apply(WPIVendorDepsPlugin.class);
         vendor = project.getExtensions().getByType(WPIVendorDepsExtension.class);
         vendor.getFixedVersion().set(versions.getWpilibVersion());
-        vendor.getWpilibYear().set(wpilibYear);
+        vendor.getWpilibVersion().set(wpilibVersion);
         vendor.getWpilibHome().set(wpilibHome);
 
         // TODO in the future make this lazy
@@ -154,7 +157,7 @@ public class WPIExtension {
         }
 
         if (isMacOsX) {
-            return new File(userFolder, ".wpilib");
+            return new File(userFolder, "wpilib");
         }
 
         if (isLinux && xdgDataHome != null && !xdgDataHome.isBlank()
@@ -193,6 +196,10 @@ public class WPIExtension {
 
     public WPIMavenExtension getMaven() {
         return maven;
+    }
+
+    public Property<String> getWpilibVersion() {
+        return wpilibVersion;
     }
 
     public Property<String> getWpilibYear() {
