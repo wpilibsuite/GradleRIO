@@ -51,6 +51,10 @@ Windows Users: It is recommended to use Powershell instead of CMD. You can switc
 
 - `./gradlew installSystemcoreToolchain` will install the C++ Toolchains for your system (required for C++).
 
+Before stopping the robot program, `deploy` checks the Systemcore image in `/etc/release.txt` against `wpi.wpilibVersion`.
+The first two version numbers must match. For example, WPILib `2027.1-1` accepts `limelightosr-2027.1.0-beta-release` and other `2027.1` images.
+To skip this check, set `checkImage = false` in the Systemcore target block.
+
 ### Tools
 
 - `./gradlew Glass` will launch Glass, a data visualization tool similar to the SimGUI.

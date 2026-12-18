@@ -239,15 +239,11 @@ public abstract class GradleRIOPlugin implements Plugin<Project> {
                 if (task instanceof TargetDiscoveryTask) {
                     RemoteTarget target = ((TargetDiscoveryTask) task).getTarget();
                     if (reasons.add(("Target" + target.getName()).hashCode())) {
-                        logger.logErrorHead("Missing Target!");
+                        logger.logErrorHead("Target discovery failed for \"" + target.getName() + "\"!");
                         if (target instanceof Systemcore) {
-                            logger.logErrorHead("=============================================");
-                            logger.logErrorHead("Are you connected to the robot, and is it on?");
-                            logger.logErrorHead("=============================================");
+                            logger.logError("Check that the robot is on, connected, and running a compatible Systemcore image.");
                         }
-                        logger.logError("GradleRIO detected this build failed due to not being able to find \""
-                                + target.getName() + "\"!");
-                        logger.logError("Scroll up in this error log for more information.");
+                        logger.logError("See the discovery output above for details.");
                     }
                 } else if (task instanceof AbstractNativeCompileTask || task instanceof AbstractCompile) {
                     String reasonID = task.getName();
