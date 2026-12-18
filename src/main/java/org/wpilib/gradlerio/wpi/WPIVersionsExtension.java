@@ -6,17 +6,17 @@ import org.gradle.api.provider.Property;
 
 public abstract class WPIVersionsExtension {
 
-    private static final String wpilibVersion = "2027.0.0-alpha-8";
-    private static final String avajeVersion = "3.14";
+    private static final String wpilibVersion = "2027.1-1.0-beta";
+    private static final String avajeVersion = "3.16";
     private static final String ejmlVersion = "0.46.0";
     private static final String quickbufVersion = "1.4";
 
-    private static final String outlineViewerVersion = "2027.0.0-alpha-8";
-    private static final String glassVersion = "2027.0.0-alpha-8";
-    private static final String sysIdVersion = "2027.0.0-alpha-8";
-    private static final String dataLogToolVersion = "2027.0.0-alpha-8";
-    private static final String wpicalToolVersion = "2027.0.0-alpha-8";
-    private static final String mrcLibVersion = "2027.1.0-alpha-1-116-g5288562";
+    private static final String outlineViewerVersion = "2027.1-1.0-beta";
+    private static final String glassVersion = "2027.1-1.0-beta";
+    private static final String sysIdVersion = "2027.1-1.0-beta";
+    private static final String dataLogToolVersion = "2027.1-1.0-beta";
+    private static final String wpicalToolVersion = "2027.1-1.0-beta";
+    private static final String mrcLibVersion = "2027.1.3";
     private static final String libSdlGpuVersion = "3.4.12-6";
 
     public abstract Property<String> getWpilibVersion();
