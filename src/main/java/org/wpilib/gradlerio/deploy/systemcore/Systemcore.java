@@ -94,8 +94,9 @@ public class Systemcore extends WPIRemoteTarget {
                     "Could not parse the Systemcore image version '" + release + "' in /etc/release.txt.");
         }
         if (!image.group(1).equals(requiredVersion)) {
-            throw new TargetVerificationException("Systemcore image " + release + " is incompatible with WPILib "
-                    + wpilibVersion + ". Install a " + requiredVersion + " image.");
+            throw new TargetVerificationException("Systemcore image is incompatible with WPILib " + wpilibVersion + "!"
+                    + "\n    Installed image  " + release
+                    + "\n    Required image   " + requiredVersion + ".x");
         }
     }
 

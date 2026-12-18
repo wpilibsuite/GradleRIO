@@ -241,7 +241,10 @@ public abstract class GradleRIOPlugin implements Plugin<Project> {
                     if (reasons.add(("Target" + target.getName()).hashCode())) {
                         logger.logErrorHead("Target discovery failed for \"" + target.getName() + "\"!");
                         if (target instanceof Systemcore) {
-                            logger.logError("Check that the robot is on, connected, and running a compatible Systemcore image.");
+                            logger.logErrorHead("=============================================");
+                            logger.logErrorHead("Are you connected to the robot, and is it on?");
+                            logger.logErrorHead("Does the Systemcore image match WPILib?");
+                            logger.logErrorHead("=============================================");
                         }
                         logger.logError("See the discovery output above for details.");
                     }
