@@ -168,14 +168,6 @@ public class WPIExtension {
         return new File(userFolder, ".wpilib");
     }
 
-    /**
-     * @deprecated Systemcore image compatibility is determined by {@link #getWpilibVersion()}.
-     */
-    @Deprecated
-    public static List<String> getValidImageVersions() {
-        return List.of();
-    }
-
     private final WPIVersionsExtension versions;
 
     public WPIVersionsExtension getVersions() {
