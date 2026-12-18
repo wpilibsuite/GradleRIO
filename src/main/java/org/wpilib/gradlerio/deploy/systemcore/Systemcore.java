@@ -1,18 +1,28 @@
 package org.wpilib.gradlerio.deploy.systemcore;
 
+import java.util.regex.Pattern;
+
 import javax.inject.Inject;
 
 import org.gradle.api.Project;
 import org.gradle.internal.os.OperatingSystem;
 import org.wpilib.deployutils.deploy.DeployExtension;
+import org.wpilib.deployutils.deploy.context.DeployContext;
+import org.wpilib.deployutils.deploy.target.discovery.TargetVerificationException;
 import org.wpilib.deployutils.deploy.target.location.SshDeployLocation;
 import org.wpilib.gradlerio.deploy.WPILibExtension;
 import org.wpilib.gradlerio.deploy.WPIRemoteTarget;
+import org.wpilib.gradlerio.wpi.WPIExtension;
 import org.wpilib.toolchain.NativePlatforms;
 
 public class Systemcore extends WPIRemoteTarget {
 
+    // WPILib 2027.1-2 and limelightosr-2027.1.0-beta-release share the same image version prefix.
+    private static final Pattern WPILIB_VERSION = Pattern.compile("(\\d{4}\\.\\d+)-\\S+");
+    private static final Pattern IMAGE_VERSION = Pattern.compile("(?:limelightosr-)?(\\d{4}\\.\\d+)(?:[.-]\\S+)?");
+
     private int team;
+    private boolean checkImage = true;
     private String username = "systemcore";
     private String password = "systemcore";
 
@@ -31,6 +41,14 @@ public class Systemcore extends WPIRemoteTarget {
         // but takes forever to connect, which can happen if the CPU is loaded.
         setTimeout(7);
 
+        var wpilibVersion = project.getExtensions().getByType(WPIExtension.class).getWpilibVersion();
+        setOnlyIf(ctx -> {
+            if (checkImage && !isDry()) {
+                verifyImageVersion(ctx, wpilibVersion.get());
+            }
+            return true;
+        });
+
         programKillArtifact = project.getObjects().newInstance(RobotProgramKillArtifact.class, "programKill" + name, this);
         programStartArtifact = project.getObjects().newInstance(RobotProgramStartArtifact.class, "programStart" + name, this);
 
@@ -46,6 +64,40 @@ public class Systemcore extends WPIRemoteTarget {
 
     public RobotProgramStartArtifact getProgramStartArtifact() {
         return programStartArtifact;
+    }
+
+    public boolean isCheckImage() {
+        return checkImage;
+    }
+
+    public void setCheckImage(boolean checkImage) {
+        this.checkImage = checkImage;
+    }
+
+    private static void verifyImageVersion(DeployContext ctx, String wpilibVersion) {
+        var wpilib = WPILIB_VERSION.matcher(wpilibVersion);
+        if (!wpilib.matches()) {
+            throw new TargetVerificationException(
+                    "Cannot determine the required Systemcore image for WPILib " + wpilibVersion);
+        }
+        String requiredVersion = wpilib.group(1);
+
+        var result = ctx.execute("cat /etc/release.txt");
+        if (result == null || result.getExitCode() != 0 || result.getResult() == null) {
+            throw new TargetVerificationException("Could not read /etc/release.txt on the Systemcore.");
+        }
+
+        String release = result.getResult().trim();
+        var image = IMAGE_VERSION.matcher(release);
+        if (!image.matches()) {
+            throw new TargetVerificationException(
+                    "Could not parse the Systemcore image version '" + release + "' in /etc/release.txt.");
+        }
+        if (!image.group(1).equals(requiredVersion)) {
+            throw new TargetVerificationException("Systemcore image is incompatible with WPILib " + wpilibVersion + "!"
+                    + "\n    Installed image  " + release
+                    + "\n    Required image   " + requiredVersion + ".x");
+        }
     }
 
     void setUsername(String username) {

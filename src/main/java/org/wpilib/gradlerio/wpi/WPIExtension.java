@@ -27,10 +27,6 @@ import org.wpilib.nativeutils.vendordeps.WPIVendorDepsPlugin;
 import org.wpilib.toolchain.NativePlatforms;
 
 public class WPIExtension {
-    // WPILib (first.wpi.edu/FRC/roborio/maven) libs
-
-    private static final List<String> validImageVersions = List.of();
-
     // WPILib (first.wpi.edu/FRC/roborio/maven) Utilities
 
     private final WPIMavenExtension maven;
@@ -170,10 +166,6 @@ public class WPIExtension {
         }
 
         return new File(userFolder, ".wpilib");
-    }
-
-    public static List<String> getValidImageVersions() {
-        return validImageVersions;
     }
 
     private final WPIVersionsExtension versions;

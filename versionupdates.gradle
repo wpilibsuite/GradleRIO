@@ -50,7 +50,6 @@ dependencies {
 String regex = "String\\s+?placeholder\\s+?=\\s+?[\\\"|\\'].+?[\\\"|\\']"
 String buildRegex = "def\\s+?placeholder\\s+?=\\s+?[\\\"|\\'].+?[\\\"|\\']"
 String mavenDevRegex = "this\\.useDevelopment\\s*=\\s*(true|false)"
-String validVersionsRegex = "validImageVersions = List\\.of\\((.+)\\);"
 String currentUseDevelopmentRegex = "def currentUseDevelopment\\s*=\\s*(true|false)"
 
 tasks.register('UpdateVersions') {
@@ -131,29 +130,5 @@ tasks.register('UpdateVersions') {
       buildText = buildText.replaceAll(localBuildRegex, "def ${key} = \"${value}\"".toString())
     }
     buildFile.text = buildText
-
-    def allowedVersions = ""
-    def first = true
-    configurations.gradleRioVersions.resolvedConfiguration.resolvedArtifacts.each {
-      if (it.classifier == "allowedimages") {
-        def f = zipTree(it.file)
-        f.visit {
-          if (it.name == "allowed_images.txt") {
-            it.file.eachLine {
-              if (!first) {
-                allowedVersions += ', '
-              }
-              first = false
-              allowedVersions += "\"$it\""
-            }
-          }
-        }
-      }
-    }
-
-    def rootExtFile = file('src/main/java/org/wpilib/gradlerio/wpi/WPIExtension.java')
-    def rootExtText = rootExtFile.text
-
-    rootExtFile.text = rootExtText.replaceAll(validVersionsRegex, "validImageVersions = List.of($allowedVersions);")
   }
 }
