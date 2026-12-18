@@ -17,6 +17,7 @@ def thirdPartyVersionMap = [
   gsonVersion: 'gson',
   mrcLibVersion: 'mrclib',
   nativeUtilsVersion: 'nativeUtils',
+  libSdlGpuVersion: 'libsdlgpu',
 ]
 
 configurations {

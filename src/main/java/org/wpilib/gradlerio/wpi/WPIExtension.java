@@ -77,8 +77,7 @@ public class WPIExtension {
         vendor.loadAll();
         vendor.validateDependencies();
 
-        sim = factory.newInstance(SimulationExtension.class, project, versions.getWpilibVersion(),
-                NativePlatforms.desktop);
+        sim = factory.newInstance(SimulationExtension.class, project, versions, NativePlatforms.desktop);
 
         project.getPlugins().withType(NativeComponentPlugin.class, p -> {
             cpp = factory.newInstance(WPINativeExtension.class, project, this, versions);
