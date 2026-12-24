@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.file.FileCollection;
+import org.gradle.api.logging.Logger;
 import org.gradle.api.tasks.compile.JavaCompile;
 
 /**
@@ -28,6 +29,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
   @Override
   public void apply(Project project) {
     project.getTasks().withType(JavaCompile.class).configureEach(compileJava -> {
+      Logger taskLogger = compileJava.getLogger();
       FileCollection originalClasspath = compileJava.getClasspath();
       if (originalClasspath == null) {
         // Probably a custom task that hasn't had a classpath configured.
@@ -38,15 +40,15 @@ public class WPIModulesPlugin implements Plugin<Project> {
       // Split the original classpath into modular and nonmodular dependencies. This ensures dependencies only appear
       // on either the classpath or module path, never both. Note that any entries added to the classpath after the
       // plugin is applied will remain on the classpath, even if they are modular!
-      FileCollection modular = originalClasspath.filter(f -> isModuleLike(f, project));
-      FileCollection nonmodular = originalClasspath.filter(f -> !isModuleLike(f, project));
+      FileCollection modular = originalClasspath.filter(f -> isModuleLike(f, taskLogger));
+      FileCollection nonmodular = originalClasspath.filter(f -> !isModuleLike(f, taskLogger));
       compileJava.setClasspath(nonmodular);
 
       compileJava.getOptions().getCompilerArgumentProviders().add(() -> {
         if (modular.isEmpty()) {
           // No modular JARs - which is weird, since wpilib JARs should all be modular.
           // Exit early and do nothing instead of breaking the build.
-          project.getLogger().warn(
+          taskLogger.warn(
               "No modular JARs were detected on the classpath for task '{}'. Are the WPILib dependencies present?",
               compileJava.getName());
           return List.of();
@@ -57,9 +59,9 @@ public class WPIModulesPlugin implements Plugin<Project> {
 
         var modules = moduleFinder.findAll();
 
-        project.getLogger().debug("Adding modules to the compile task `{}`:", compileJava.getName());
+        taskLogger.debug("Adding modules to the compile task `{}`:", compileJava.getName());
         modules.forEach(mod -> {
-          project.getLogger().debug(
+          taskLogger.debug(
               "Adding module {} from {}",
               mod.descriptor().name(),
               mod.location().map(URI::toString).orElse("<unknown location>"));
@@ -82,7 +84,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
     });
   }
 
-  public static boolean isModuleLike(File file, Project project) {
+  public static boolean isModuleLike(File file, Logger logger) {
     if (file.isDirectory()) {
       // Loose directories need a module-info.class entry
       return new File(file, "module-info.class").isFile();
@@ -99,7 +101,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
         // This JAR file has explicit module information; add it to the module path.
         // Note that this automatically handles multi-release JARs, so if a dependency has module info
         // at META-INF/versions/9/module-info.class instead of in the root, it will still be detected
-        project.getLogger().debug("Found module-info.class in dependency {}", file);
+        logger.debug("Found module-info.class in dependency {}", file);
         return true;
       }
 
@@ -108,7 +110,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
       var manifest = jarFile.getManifest();
       var automaticName = manifest.getMainAttributes().getValue("Automatic-Module-Name");
       if (automaticName != null && !automaticName.isEmpty()) {
-        project.getLogger().debug(
+        logger.debug(
             "Found Automatic-Module-Name manifest entry '{}' in dependency {}",
             automaticName, file);
         return true;
@@ -116,7 +118,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
 
       // No explicit module-info and no Automatic-Module-Name manifest entry.
       // This is not a modular dependency and will left on the classpath.
-      project.getLogger().debug(
+      logger.debug(
           "Did not find any module information in dependency {} - it will be left on the classpath", file);
       return false;
     } catch (IOException e) {
