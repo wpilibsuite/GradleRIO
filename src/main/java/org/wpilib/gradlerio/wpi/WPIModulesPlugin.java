@@ -101,7 +101,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
         // This JAR file has explicit module information; add it to the module path.
         // Note that this automatically handles multi-release JARs, so if a dependency has module info
         // at META-INF/versions/9/module-info.class instead of in the root, it will still be detected
-        //taskLogger.debug("Found module-info.class in dependency {}", file);
+        logger.debug("Found module-info.class in dependency {}", file);
         return true;
       }
 
@@ -110,16 +110,16 @@ public class WPIModulesPlugin implements Plugin<Project> {
       var manifest = jarFile.getManifest();
       var automaticName = manifest.getMainAttributes().getValue("Automatic-Module-Name");
       if (automaticName != null && !automaticName.isEmpty()) {
-        // taskLogger.debug(
-        //     "Found Automatic-Module-Name manifest entry '{}' in dependency {}",
-        //     automaticName, file);
+        logger.debug(
+            "Found Automatic-Module-Name manifest entry '{}' in dependency {}",
+            automaticName, file);
         return true;
       }
 
       // No explicit module-info and no Automatic-Module-Name manifest entry.
       // This is not a modular dependency and will left on the classpath.
-      // taskLogger.debug(
-      //     "Did not find any module information in dependency {} - it will be left on the classpath", file);
+      logger.debug(
+          "Did not find any module information in dependency {} - it will be left on the classpath", file);
       return false;
     } catch (IOException e) {
       throw new RuntimeException("Unable to examine classpath JAR " + file, e);
