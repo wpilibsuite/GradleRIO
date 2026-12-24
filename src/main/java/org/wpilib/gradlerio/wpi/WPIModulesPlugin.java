@@ -28,6 +28,13 @@ public class WPIModulesPlugin implements Plugin<Project> {
   @Override
   public void apply(Project project) {
     project.getTasks().withType(JavaCompile.class).configureEach(compileJava -> {
+      if (Boolean.getBoolean("idea.sync.active")) {
+        // IntelliJ IDEA scans the classpath of JavaCompile tasks to determine what's a compile-time dependency.
+        // It does not scan --module-path CLI arguments, which means it wouldn't see modular dependencies and flag
+        // WPILib imports as unknown.
+        return;
+      }
+
       FileCollection originalClasspath = compileJava.getClasspath();
       if (originalClasspath == null) {
         // Probably a custom task that hasn't had a classpath configured.
