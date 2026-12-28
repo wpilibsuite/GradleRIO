@@ -100,7 +100,7 @@ public class WPIExtension {
                     // So we force every modular dependency that's on the Eclipse classpath to be on the module path
                     entries.forEach(entry -> {
                         if (entry instanceof org.gradle.plugins.ide.eclipse.model.Library lib) {
-                            if (WPIModulesPlugin.isModuleLike(new File(lib.getPath()), project)) {
+                            if (WPIModulesPlugin.isModuleLike(new File(lib.getPath()), project.getLogger())) {
                                 lib.getEntryAttributes().put("module", true);
                             }
                         }
