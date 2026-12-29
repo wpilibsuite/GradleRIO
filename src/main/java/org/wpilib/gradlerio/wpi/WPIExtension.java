@@ -22,7 +22,6 @@ import org.gradle.plugins.ide.eclipse.model.SourceFolder;
 import org.wpilib.gradlerio.wpi.cpp.WPINativeExtension;
 import org.wpilib.gradlerio.wpi.java.WPIJavaExtension;
 import org.wpilib.gradlerio.wpi.simulation.SimulationExtension;
-import org.wpilib.nativeutils.vendordeps.VendorDepTask;
 import org.wpilib.nativeutils.vendordeps.WPIVendorDepsExtension;
 import org.wpilib.nativeutils.vendordeps.WPIVendorDepsPlugin;
 import org.wpilib.toolchain.NativePlatforms;
@@ -68,8 +67,6 @@ public class WPIExtension {
         versions = factory.newInstance(WPIVersionsExtension.class);
 
         project.getPlugins().apply(WPIVendorDepsPlugin.class);
-        project.getTasks().withType(VendorDepTask.class).configureEach(task ->
-                task.notCompatibleWithConfigurationCache("The native-utils installer uses Project at execution time"));
         vendor = project.getExtensions().getByType(WPIVendorDepsExtension.class);
         vendor.getFixedVersion().set(versions.getWpilibVersion());
         vendor.getWpilibVersion().set(wpilibVersion);

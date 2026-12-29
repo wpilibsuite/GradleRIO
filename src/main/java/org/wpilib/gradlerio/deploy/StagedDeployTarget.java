@@ -17,7 +17,7 @@ import org.wpilib.deployutils.deploy.artifact.Artifact;
 import org.wpilib.deployutils.deploy.target.RemoteTarget;
 
 public abstract class StagedDeployTarget extends RemoteTarget {
-    private final Map<DeployStage, TaskProvider<StageDeployTask>> previousStageMap = new HashMap<>();
+    private final transient Map<DeployStage, TaskProvider<StageDeployTask>> previousStageMap = new HashMap<>();
 
     @Inject
     public StagedDeployTarget(String name, Project project, DeployExtension de) {

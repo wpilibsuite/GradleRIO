@@ -14,6 +14,7 @@ import org.codehaus.groovy.runtime.ResourceGroovyMethods;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.model.ObjectFactory;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.TaskAction;
@@ -22,7 +23,8 @@ import org.wpilib.deployutils.deploy.target.RemoteTarget;
 
 public class TargetDebugFileTask extends DefaultTask {
 
-    private RemoteTarget target;
+    private transient RemoteTarget target;
+    private Provider<List<DebuggableArtifact>> artifacts;
 
     @Internal
     public RemoteTarget getTarget() {
@@ -31,6 +33,7 @@ public class TargetDebugFileTask extends DefaultTask {
 
     public void setTarget(RemoteTarget target) {
         this.target = target;
+        artifacts = getProject().provider(() -> List.copyOf(target.getArtifacts().withType(DebuggableArtifact.class)));
     }
 
     private final RegularFileProperty debugFile;
@@ -51,7 +54,7 @@ public class TargetDebugFileTask extends DefaultTask {
     @TaskAction
     public void execute() throws IOException {
         List<TargetDebugInfo> debugList = new ArrayList<>();
-        for (DebuggableArtifact artifact : target.getArtifacts().withType(DebuggableArtifact.class)) {
+        for (DebuggableArtifact artifact : artifacts.get()) {
             debugList.add(artifact.getTargetDebugInfo());
         }
         GsonBuilder builder = new GsonBuilder();

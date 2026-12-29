@@ -9,6 +9,7 @@ import org.wpilib.deployutils.deploy.target.RemoteTarget;
 
 public class DebuggableJavaArtifact extends JavaClasspathArtifact implements DebuggableArtifact {
 
+    private final String projectName;
     private int debugPort = 8349;
 
     public int getDebugPort() {
@@ -18,15 +19,16 @@ public class DebuggableJavaArtifact extends JavaClasspathArtifact implements Deb
     @Inject
     public DebuggableJavaArtifact(String name, RemoteTarget target) {
         super(name, target);
+        projectName = target.getProject().getName();
     }
 
     @Override
     public TargetDebugInfo getTargetDebugInfo() {
-        DeployContext ctx = getTarget().getTargetDiscoveryTask().get().getActiveContext();
+        DeployContext ctx = getTarget().getActiveContext();
 
         if (ctx.getController() instanceof IPSessionController) {
             IPSessionController session = (IPSessionController)ctx.getController();
-            return new JavaTargetDebugInfo(getName(), debugPort, session.getHost(), getTarget().getProject().getName());
+            return new JavaTargetDebugInfo(getName(), debugPort, session.getHost(), projectName);
         }
         return null;
     }

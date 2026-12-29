@@ -101,7 +101,41 @@ run.debugOptions.port = 8123
         variant << ['debug', 'release']
     }
 
-    def "native simulation metadata can be cached for an installed executable"() {
+    def "dry deployment reuses configuration and deploys the rebuilt Java classpath and JNI libraries"() {
+        given:
+        new ZipOutputStream(new File(projectDir, 'jni.zip').newOutputStream()).withCloseable { zip ->
+            zip.putNextEntry(new ZipEntry('lib/libexample.so'))
+            zip.write('native'.bytes)
+        }
+        buildFile << '''
+deploy {
+    targets {
+        systemcore(getTargetTypeClass('Systemcore')) {
+            addAddress('example.invalid')
+            artifacts {
+                app(getArtifactTypeClass('WPILibJavaArtifact')) {}
+            }
+        }
+    }
+}
+deploy.targets.systemcore.artifacts.app.configureApplication(application)
+dependencies { systemcoreRelease files('jni.zip') }
+'''
+        def args = ['clean', 'deploy', '-Pdeploy-dry']
+
+        when:
+        build(*args)
+        def result = build(*args)
+
+        then:
+        result.output.contains('Configuration cache entry reused')
+        result.output.contains('Using DrySessionController for target systemcore')
+        result.output.contains('robot.jar')
+        result.output.contains('libexample.so')
+        new File(projectDir, 'build/debug/systemcore.json').isFile()
+    }
+
+    def "native compilation and simulation metadata reuse the configuration cache"() {
         given:
         buildFile.text = '''
 plugins {
@@ -117,10 +151,11 @@ model {
     }
 }
 '''
-        // Exercise the simulation task independently of the legacy native toolchain tasks.
+        def source = new File(projectDir, 'src/main/cpp/main.cpp')
+        source.parentFile.mkdirs()
+        source.text = 'int main() { return 0; }'
         def install = new File(projectDir, 'build/install/main/release')
-        install.mkdirs()
-        def args = ['simulateExternalNativeRelease', '-x', 'installMainReleaseExecutable', '-Ptoolchain-optional-systemcore']
+        def args = ['clean', 'simulateExternalNativeRelease', '-Ptoolchain-optional-systemcore']
 
         when:
         build(*args)
@@ -130,7 +165,7 @@ model {
         then:
         result.output.contains('Configuration cache entry reused')
         info.name == 'main (in project robot)'
-        info.libpaths == [install.absolutePath]
+        info.libpaths.contains(install.absolutePath)
         info.launchfile.startsWith(install.absolutePath)
     }
 

@@ -64,13 +64,10 @@ To skip this check, set `checkImage = false` in the Systemcore target block.
 
 ### Configuration cache
 
-Java and Kotlin projects can use `./gradlew build --configuration-cache` and
-`./gradlew run --configuration-cache`. Repeat the same command to reuse the saved configuration.
-
-The current C++ toolchain and VS Code plugins still prevent caching native builds.
-DeployUtils and the `vendordep` installer also require a fresh configuration.
-If you enable the cache in `gradle.properties`, use `--no-configuration-cache` for
-these commands, including `./gradlew deploy --no-configuration-cache`.
+Use `./gradlew build --configuration-cache` to store the build configuration for
+Java, Kotlin, and C++ projects. Repeat the same command to reuse it. Simulation
+and deployment also support the configuration cache. Deployment discovers the
+target on each run, including when Gradle reuses a saved configuration.
 
 ## IDE Support
 

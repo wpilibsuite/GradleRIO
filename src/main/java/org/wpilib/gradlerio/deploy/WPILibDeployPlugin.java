@@ -1,7 +1,5 @@
 package org.wpilib.gradlerio.deploy;
 
-import java.util.List;
-
 import org.gradle.api.ExtensiblePolymorphicDomainObjectContainer;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
@@ -9,12 +7,8 @@ import org.gradle.api.model.ObjectFactory;
 
 import org.wpilib.deployutils.DeployUtils;
 import org.wpilib.deployutils.deploy.DeployExtension;
-import org.wpilib.deployutils.deploy.ListBaseTypeClassesTask;
 import org.wpilib.deployutils.deploy.artifact.Artifact;
-import org.wpilib.deployutils.deploy.artifact.ArtifactDeployTask;
 import org.wpilib.deployutils.deploy.context.DeployContext;
-import org.wpilib.deployutils.deploy.target.ListTypeClassesTask;
-import org.wpilib.deployutils.deploy.target.discovery.TargetDiscoveryTask;
 import org.wpilib.deployutils.deploy.target.location.DeployLocation;
 import org.wpilib.gradlerio.deploy.systemcore.NiDsDeployLocation;
 import org.wpilib.gradlerio.deploy.systemcore.FirstDsDeployLocation;
@@ -54,14 +48,6 @@ public class WPILibDeployPlugin implements Plugin<Project> {
         this.project = project;
 
         project.getPluginManager().apply(DeployUtils.class);
-
-        // DeployUtils still shares a live target and discovery session between these tasks.
-        // Let deploy run uncached when a project enables the configuration cache globally.
-        for (var type : List.of(TargetDiscoveryTask.class, ArtifactDeployTask.class, TargetDebugFileTask.class,
-                ListTypeClassesTask.class, ListBaseTypeClassesTask.class)) {
-            project.getTasks().withType(type).configureEach(task ->
-                    task.notCompatibleWithConfigurationCache("DeployUtils requires the live deployment model"));
-        }
 
         DeployExtension deployExtension = project.getExtensions().getByType(DeployExtension.class);
 
