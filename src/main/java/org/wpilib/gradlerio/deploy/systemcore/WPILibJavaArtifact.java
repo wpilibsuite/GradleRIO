@@ -66,8 +66,10 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
         this.getDeleteOldFiles().set(true);
 
         robotCommandArtifact = target.getArtifacts().create("robotCommand" + name, RobotCommandArtifact.class, art -> {
-            art.setRobotCommandFunc(this::generateStartCommand);
-            art.setArgFileFunc(this::generateArgFile);
+            art.setRobotCommandFunc(ctx -> generateStartCommand(ctx, RobotCommandArtifact.ARG_FILE));
+            art.setArgFileFunc(ctx -> generateArgFile(ctx, false));
+            art.setRobotDebugCommandFunc(ctx -> generateStartCommand(ctx, RobotCommandArtifact.DEBUG_ARG_FILE));
+            art.setDebugArgFileFunc(ctx -> generateArgFile(ctx, true));
             art.dependsOn(getJarProvider());
             art.dependsOn(getConfigurationProvider());
             art.dependsOn(this.getDeployTask());
@@ -135,7 +137,7 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
         return arguments;
     }
 
-    private String generateArgFile(DeployContext ctx) {
+    private String generateArgFile(DeployContext ctx, boolean debug) {
         List<String> args = new ArrayList<>();
         args.addAll(gcType.getGcArguments());
         args.addAll(jvmArgs);
@@ -158,7 +160,6 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
         }
 
         // Debug stuff
-        boolean debug = systemCore.getDebug().get();
         if (debug) {
             args.add("-XX:+UsePerfData -agentlib:jdwp=transport=dt_socket,address=0.0.0.0:" + getDebugPort() + ",server=y,suspend=y");
         }
@@ -172,13 +173,13 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
         return String.join("\n", args);
     }
 
-    private String generateStartCommand(DeployContext ctx) {
+    private String generateStartCommand(DeployContext ctx, String argFile) {
         StringBuilder builder = new StringBuilder();
 
         builder.append(javaCommand);
 
         builder.append(" @");
-        builder.append(PathUtils.combine(ctx.getWorkingDir(), RobotCommandArtifact.ARG_FILE));
+        builder.append(PathUtils.combine(ctx.getWorkingDir(), argFile));
 
         return builder.toString();
     }

@@ -18,6 +18,6 @@ public class RobotProgramKillArtifact extends AbstractArtifact {
 
     @Override
     public void deploy(DeployContext ctx) {
-        ctx.execute("sudo systemctl stop robot 2> /dev/null");
+        ctx.execute("sudo systemctl stop robot-debug robot 2> /dev/null");
     }
 }
