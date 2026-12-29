@@ -18,7 +18,7 @@ import org.gradle.api.Project;
 import org.gradle.api.Task;
 import org.gradle.api.artifacts.ArtifactView;
 import org.gradle.api.artifacts.Configuration;
-import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.Directory;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.plugins.JavaApplication;
 import org.gradle.api.provider.Property;
@@ -30,7 +30,6 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent;
 import org.gradle.api.tasks.testing.logging.TestLogging;
 import org.gradle.api.tasks.util.PatternFilterable;
 import org.gradle.api.tasks.util.PatternSet;
-import org.gradle.process.JavaForkOptions;
 import org.gradle.internal.os.OperatingSystem;
 import org.wpilib.gradlerio.simulation.HalSimPair;
 import org.wpilib.gradlerio.simulation.JavaExternalSimulationTask;
@@ -102,7 +101,8 @@ public class WPIJavaExtension {
         return externalSimulationTask;
     }
 
-    private final Provider<ExtractNativeJavaArtifacts> typedExtractNativeArtifacts;
+    private final Provider<Directory> nativeDirectory;
+    private final Provider<List<HalSimPair>> simLibraries;
 
     private static class ExternalRunConfig {
         public List<String> runningExtensions;
@@ -137,55 +137,35 @@ public class WPIJavaExtension {
             }
         }
 
-        List<String> finalExternalExtensions = externalExtensions;
+        // Only capture the values needed to launch the JVM. Capturing this extension also retains
+        // the project, vendor dependency model and extraction tasks.
+        List<String> enabled = externalExtensions;
+        var directory = nativeDirectory;
+        var libraries = simLibraries;
+        Map<String, String> environment = sim.getEnvironment();
+        t.doFirst(task -> {
+            JavaExec run = (JavaExec) task;
+            File ldpath = directory.get().getAsFile();
+            List<HalSimPair> extensions = SimulationExtension.getHalSimLocations(List.of(ldpath), libraries.get());
 
-        t.doFirst(new Action<Task>() {
+            run.environment(environment);
+            Optional<String> extensionString = extensions.stream()
+                    .filter(x -> enabled == null ? x.defaultEnabled : enabled.contains(x.libName))
+                    .map(x -> x.libName).reduce((a, b) -> a + File.pathSeparator + b);
+            extensionString.ifPresent(value -> run.environment("HALSIM_EXTENSIONS", value));
 
-            @Override
-            public void execute(Task task) {
-                File ldpath = typedExtractNativeArtifacts.get().getDestinationDirectory().get().getAsFile();
-                List<HalSimPair> extensions = sim.getHalSimLocations(List.of(ldpath), getRunSimWithDebugJni().get());
-
-                // Enumerate external extensions, launching the ones requested
-                if (finalExternalExtensions != null) {
-                    for (int i = 0; i < extensions.size(); i++) {
-                        HalSimPair ext = extensions.get(i);
-                        extensions.set(i, ext.withDefaultEnabled(finalExternalExtensions.contains(ext.libName)));
-                    }
-                }
-
-                Map<String, String> env = sim.getEnvironment();
-
-                t.environment(env);
-
-                Optional<String> extensionString = extensions.stream().filter(x -> x.defaultEnabled).map(x -> x.libName)
-                        .reduce((a, b) -> a + File.pathSeparator + b);
-                if (extensionString.isPresent()) {
-                    t.environment("HALSIM_EXTENSIONS", extensionString.get());
-                }
-
-                if (OperatingSystem.current().isWindows()) {
-                    System.out.println(
-                            "If you receive errors loading the JNI dependencies, make sure you have the latest Visual Studio C++ Redstributable installed.");
-                    System.out.println(
-                            "That can be found at https://support.microsoft.com/en-us/help/2977003/the-latest-supported-visual-c-downloads");
-                }
+            if (OperatingSystem.current().isWindows()) {
+                System.out.println(
+                        "If you receive errors loading the JNI dependencies, make sure you have the latest Visual Studio C++ Redstributable installed.");
+                System.out.println(
+                        "That can be found at https://support.microsoft.com/en-us/help/2977003/the-latest-supported-visual-c-downloads");
             }
         });
     }
 
-    private void configureExecutableNatives(JavaForkOptions t) {
-        Task tt = (Task) t;
-
-        tt.dependsOn(typedExtractNativeArtifacts);
-
-        Provider<DirectoryProperty> destDir = project.getProviders().provider(() -> {
-            return typedExtractNativeArtifacts.get().getDestinationDirectory();
-        });
-
-        tt.getInputs().dir(destDir);
-
-        tt.doFirst(new TestTaskDoFirstAction(t, destDir));
+    private void configureExecutableNatives(Task task) {
+        task.getInputs().dir(nativeDirectory);
+        task.doFirst(new TestTaskDoFirstAction(nativeDirectory));
     }
 
     public void configureTestTasks(Test t) {
@@ -269,28 +249,23 @@ public class WPIJavaExtension {
             extract.getFiles().from(releaseFileCollection);
         });
 
-        typedExtractNativeArtifacts = project.getProviders().provider(() -> {
-            if (runSimWithDebugJni.get()) {
-                return extractNativeDebugArtifacts.get();
-            } else {
-                return extractNativeReleaseArtifacts.get();
-            }
-        });
+        nativeDirectory = runSimWithDebugJni
+                .flatMap(debug -> debug ? extractNativeDebugArtifacts : extractNativeReleaseArtifacts)
+                .flatMap(ExtractNativeJavaArtifacts::getDestinationDirectory);
+        simLibraries = project.provider(() -> sim.getHalSimLibraries(runSimWithDebugJni.get()));
 
         externalSimulationTask = project.getTasks().register("simulateExternalJava",
                 JavaExternalSimulationTask.class, t -> {
                     t.getSimulationFile().set(project.getLayout().getBuildDirectory().file("sim/java.json"));
-                    t.setDependencies(typedExtractNativeArtifacts, runSimWithDebugJni);
+                    t.getLibraryDirectory().set(nativeDirectory);
+                    t.getSimLibraries().set(simLibraries);
+                    t.getEnvironment().set(project.provider(sim::getEnvironment));
                 });
 
         project.getTasks().register("simulateJava", t -> {
-            t.doLast(new Action<Task>() {
-                @Override
-                public void execute(Task arg0) {
-                    throw new GradleException("The simulateJava task has been removed. Use run instead.");
-                }
+            t.doLast(task -> {
+                throw new GradleException("The simulateJava task has been removed. Use run instead.");
             });
-
         });
     }
 }

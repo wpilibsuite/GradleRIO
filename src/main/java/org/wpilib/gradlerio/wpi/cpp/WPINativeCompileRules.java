@@ -5,12 +5,9 @@ import java.nio.file.Files;
 import java.util.Iterator;
 import java.util.stream.Stream;
 
-import org.gradle.api.Action;
-import org.gradle.api.Project;
 import org.gradle.api.Task;
 import org.gradle.api.logging.Logging;
 import org.gradle.api.plugins.ExtensionContainer;
-import org.gradle.language.base.internal.ProjectLayout;
 import org.gradle.language.nativeplatform.tasks.AbstractNativeSourceCompileTask;
 import org.gradle.model.ModelMap;
 import org.gradle.model.Mutate;
@@ -58,21 +55,15 @@ public class WPINativeCompileRules extends RuleSource {
     }
 
     @Validate
-    void setupCompilerWarningPrints(ModelMap<Task> tasks, ProjectLayout layout, ComponentSpecContainer components) {
+    void setupCompilerWarningPrints(ModelMap<Task> tasks, ComponentSpecContainer components) {
         if (components == null)
             return;
-        Project project = (Project) layout.getProjectIdentifier();
 
         for (ComponentSpec c : components) {
             if (c instanceof TargetedNativeComponent) {
                 for (BinarySpec bin : ((TargetedNativeComponent) c).getBinaries()) {
                     bin.getTasks().withType(AbstractNativeSourceCompileTask.class, t -> {
-                        t.doLast(new Action<Task>() {
-                            @Override
-                            public void execute(Task arg0) {
-                                printWarningsForBinTask(t.getName().toString(), project);
-                            }
-                        });
+                        t.doLast(task -> printWarningsForBinTask(new File(task.getTemporaryDir(), "output.txt")));
                     });
                 }
             }
@@ -81,9 +72,7 @@ public class WPINativeCompileRules extends RuleSource {
 
     // From
     // https://github.com/wpilibsuite/native-utils/blob/a8ea595670716c7b898878a37e36c2b52e8e3f42/src/main/groovy/edu/wpi/first/nativeutils/rules/BuildConfigRules.groovy#L450
-    private static void printWarningsForBinTask(String taskName, Project project) {
-        File file = project.getLayout().getBuildDirectory().get().file("/tmp/" + taskName + "/output.txt").getAsFile();
-
+    private static void printWarningsForBinTask(File file) {
         if (!file.exists())
             return;
 

@@ -1,6 +1,10 @@
 package org.wpilib.gradlerio.simulation;
 
-public class HalSimPair {
+import java.io.Serializable;
+
+public class HalSimPair implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     public final String name;
     public final String libName;
     public final boolean defaultEnabled;

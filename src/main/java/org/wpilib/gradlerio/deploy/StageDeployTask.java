@@ -6,7 +6,8 @@ import org.gradle.api.tasks.TaskProvider;
 
 public abstract class StageDeployTask extends DefaultTask {
     private DeployStage stage;
-    private TaskProvider<StageDeployTask> previousStage;
+    // Only used to configure the task graph. The dependency itself is recorded by dependsOn.
+    private transient TaskProvider<StageDeployTask> previousStage;
 
     @Internal
     public DeployStage getStage() {

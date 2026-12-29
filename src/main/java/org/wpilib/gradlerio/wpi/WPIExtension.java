@@ -22,6 +22,7 @@ import org.gradle.plugins.ide.eclipse.model.SourceFolder;
 import org.wpilib.gradlerio.wpi.cpp.WPINativeExtension;
 import org.wpilib.gradlerio.wpi.java.WPIJavaExtension;
 import org.wpilib.gradlerio.wpi.simulation.SimulationExtension;
+import org.wpilib.nativeutils.vendordeps.VendorDepTask;
 import org.wpilib.nativeutils.vendordeps.WPIVendorDepsExtension;
 import org.wpilib.nativeutils.vendordeps.WPIVendorDepsPlugin;
 import org.wpilib.toolchain.NativePlatforms;
@@ -67,6 +68,8 @@ public class WPIExtension {
         versions = factory.newInstance(WPIVersionsExtension.class);
 
         project.getPlugins().apply(WPIVendorDepsPlugin.class);
+        project.getTasks().withType(VendorDepTask.class).configureEach(task ->
+                task.notCompatibleWithConfigurationCache("The native-utils installer uses Project at execution time"));
         vendor = project.getExtensions().getByType(WPIVendorDepsExtension.class);
         vendor.getFixedVersion().set(versions.getWpilibVersion());
         vendor.getWpilibVersion().set(wpilibVersion);
@@ -90,6 +93,7 @@ public class WPIExtension {
             EclipseModel eclipse = project.getExtensions().getByType(EclipseModel.class);
             EclipseClasspath eclipseClasspath = eclipse.getClasspath();
             eclipseClasspath.containers("org.eclipse.buildship.core.gradleclasspathcontainer");
+            var logger = project.getLogger();
             eclipseClasspath.getFile().whenMerged(cp -> {
                 if (cp instanceof org.gradle.plugins.ide.eclipse.model.Classpath ecp) {
                     List<ClasspathEntry> entries = ecp.getEntries();
@@ -100,7 +104,7 @@ public class WPIExtension {
                     // So we force every modular dependency that's on the Eclipse classpath to be on the module path
                     entries.forEach(entry -> {
                         if (entry instanceof org.gradle.plugins.ide.eclipse.model.Library lib) {
-                            if (WPIModulesPlugin.isModuleLike(new File(lib.getPath()), project.getLogger())) {
+                            if (WPIModulesPlugin.isModuleLike(new File(lib.getPath()), logger)) {
                                 lib.getEntryAttributes().put("module", true);
                             }
                         }

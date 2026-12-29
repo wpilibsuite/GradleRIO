@@ -57,8 +57,8 @@ public abstract class WPIRemoteTarget extends StagedDeployTarget {
             t.dependsOn(getTargetDiscoveryTask());
         });
         firstExtension.getDebugFileTask().configure(t -> {
-            t.getTargets().add(this);
-            t.dependsOn(debugFileTask);
+            t.getTargetFiles().put(name, debugFileTask.flatMap(TargetDebugFileTask::getDebugFile)
+                    .map(file -> file.getAsFile().getAbsolutePath()));
         });
     }
 

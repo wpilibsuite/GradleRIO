@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
 
@@ -199,34 +198,33 @@ public class SimulationExtension {
         return addDep("Sim XRP Client", "org.wpilib.halsim", "halsim_xrp");
     }
 
-    public List<HalSimPair> getHalSimLocations(List<File> basePaths, boolean debug) {
+    // Resolve artifact metadata independently of the install directory, which is populated by a later task.
+    public List<HalSimPair> getHalSimLibraries(boolean debug) {
+        FileCollection simFiles = debug ? debugFileCollection : releaseFileCollection;
+        ArtifactView view = debug ? debugArtifactView : releaseArtifactView;
         List<HalSimPair> extensions = new ArrayList<>();
-
-        FileCollection simFiles;
-        ArtifactView view;
-        if (debug) {
-            simFiles = debugFileCollection;
-            view = debugArtifactView;
-        } else {
-            simFiles = releaseFileCollection;
-            view = releaseArtifactView;
-        }
-
         for (HalSimExtension halExt : getHalExtensions()) {
-            Optional<String> loc = halExt.getFilenameForArtifact(view, simFiles);
-            if (loc.isEmpty()) {
-                continue;
-            }
+            halExt.getFilenameForArtifact(view, simFiles).ifPresent(filename -> extensions.add(
+                    new HalSimPair(halExt.getName(), filename, halExt.getDefaultEnabled().get())));
+        }
+        return extensions;
+    }
+
+    public List<HalSimPair> getHalSimLocations(List<File> basePaths, boolean debug) {
+        return getHalSimLocations(basePaths, getHalSimLibraries(debug));
+    }
+
+    public static List<HalSimPair> getHalSimLocations(List<File> basePaths, List<HalSimPair> libraries) {
+        List<HalSimPair> extensions = new ArrayList<>();
+        for (HalSimPair library : libraries) {
             for (File base : basePaths) {
-                File simFile = new File(base, loc.get());
+                File simFile = new File(base, library.libName);
                 if (simFile.exists()) {
-                    extensions.add(new HalSimPair(halExt.getName(), simFile.getAbsolutePath(), halExt.getDefaultEnabled().get()));
+                    extensions.add(new HalSimPair(library.name, simFile.getAbsolutePath(), library.defaultEnabled));
                     break;
                 }
             }
-
         }
-
         return extensions;
     }
 }

@@ -12,6 +12,7 @@ import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.logging.Logger;
+import org.gradle.api.tasks.ClasspathNormalizer;
 import org.gradle.api.tasks.compile.JavaCompile;
 
 /**
@@ -28,14 +29,13 @@ import org.gradle.api.tasks.compile.JavaCompile;
 public class WPIModulesPlugin implements Plugin<Project> {
   @Override
   public void apply(Project project) {
-    project.getTasks().withType(JavaCompile.class).configureEach(compileJava -> {
-      if (Boolean.getBoolean("idea.sync.active")) {
-        // IntelliJ IDEA scans the classpath of JavaCompile tasks to determine what's a compile-time dependency.
-        // It does not scan --module-path CLI arguments, which means it wouldn't see modular dependencies and flag
-        // WPILib imports as unknown.
-        return;
-      }
+    // IntelliJ IDEA scans the JavaCompile classpath for dependencies during sync and ignores --module-path.
+    if (project.getProviders().systemProperty("idea.sync.active").map(Boolean::parseBoolean).getOrElse(false)) {
+      return;
+    }
 
+    project.getTasks().withType(JavaCompile.class).configureEach(compileJava -> {
+      String taskName = compileJava.getName();
       Logger taskLogger = compileJava.getLogger();
       FileCollection originalClasspath = compileJava.getClasspath();
       if (originalClasspath == null) {
@@ -50,6 +50,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
       FileCollection modular = originalClasspath.filter(f -> isModuleLike(f, taskLogger));
       FileCollection nonmodular = originalClasspath.filter(f -> !isModuleLike(f, taskLogger));
       compileJava.setClasspath(nonmodular);
+      compileJava.getInputs().files(modular).withPropertyName("modulePath").withNormalizer(ClasspathNormalizer.class);
 
       compileJava.getOptions().getCompilerArgumentProviders().add(() -> {
         if (modular.isEmpty()) {
@@ -57,7 +58,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
           // Exit early and do nothing instead of breaking the build.
           taskLogger.warn(
               "No modular JARs were detected on the classpath for task '{}'. Are the WPILib dependencies present?",
-              compileJava.getName());
+              taskName);
           return List.of();
         }
 
@@ -66,7 +67,7 @@ public class WPIModulesPlugin implements Plugin<Project> {
 
         var modules = moduleFinder.findAll();
 
-        taskLogger.debug("Adding modules to the compile task `{}`:", compileJava.getName());
+        taskLogger.debug("Adding modules to the compile task `{}`:", taskName);
         modules.forEach(mod -> {
           taskLogger.debug(
               "Adding module {} from {}",

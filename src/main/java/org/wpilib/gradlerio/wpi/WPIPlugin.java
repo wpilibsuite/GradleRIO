@@ -2,10 +2,8 @@ package org.wpilib.gradlerio.wpi;
 
 import java.util.Set;
 
-import org.gradle.api.Action;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
-import org.gradle.api.Task;
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository;
 import org.gradle.api.attributes.Attribute;
 
@@ -45,41 +43,19 @@ public class WPIPlugin implements Plugin<Project> {
         project.getTasks().register("wpiVersions", task -> {
             task.setGroup("GradleRIO");
             task.setDescription("Print all versions of the wpi block");
-            task.doLast(new Action<Task>() {
-                @Override
-                public void execute(Task arg0) {
-                    // wpiExtension.versions().each { String key, Tuple tup ->
-                    // println "${tup.first()}: ${tup[1]} (${key})"
-                    // }
-                }
-            });
-            // task.doLast {
-
-            // }
         });
 
         project.getTasks().register("explainRepositories", task -> {
             task.setGroup("GradleRIO");
             task.setDescription("Explain all Maven Repos present on this project");
-            task.doLast(new Action<Task>() {
-
-                @Override
-                public void execute(Task arg0) {
-                    explainRepositories(project);
-                }
-
-            });
+            var repositories = project.provider(() -> project.getRepositories().withType(MavenArtifactRepository.class)
+                    .stream().map(repo -> repo.getName() + " -> " + repo.getUrl()).toList());
+            task.doLast(t -> repositories.get().forEach(System.out::println));
         });
 
         project.afterEvaluate(ae -> {
             addMavenRepositories(project, wpiExtension);
         });
-    }
-
-    void explainRepositories(Project project) {
-        for (MavenArtifactRepository repo : project.getRepositories().withType(MavenArtifactRepository.class)) {
-            System.out.println(repo.getName() + " -> " + repo.getUrl());
-        }
     }
 
     void addMavenRepositories(Project project, WPIExtension wpi) {
