@@ -37,6 +37,7 @@ import org.wpilib.gradlerio.simulation.JavaExternalSimulationTask;
 import org.wpilib.gradlerio.wpi.WPIPlugin;
 import org.wpilib.gradlerio.wpi.WPIVersionsExtension;
 import org.wpilib.gradlerio.wpi.simulation.SimulationExtension;
+import org.wpilib.nativeutils.java.JavaHelpersPlugin;
 import org.wpilib.nativeutils.vendordeps.WPIJavaVendorDepsExtension;
 import org.wpilib.nativeutils.vendordeps.WPIVendorDepsExtension;
 
@@ -88,6 +89,13 @@ public class WPIJavaExtension {
 
     public FileCollection getReleaseFileCollection() {
         return releaseFileCollection;
+    }
+
+    private final Property<Boolean> preloadClasses;
+
+    /** Whether to initialize the deployed Java classes at robot startup. Defaults to false. */
+    public Property<Boolean> getPreloadClasses() {
+        return preloadClasses;
     }
 
     private final Property<Boolean> runSimWithDebugJni;
@@ -224,6 +232,9 @@ public class WPIJavaExtension {
                 ExtractNativeJavaArtifacts.class);
         extractNativeReleaseArtifacts = project.getTasks().register("extractReleaseNative",
                 ExtractNativeJavaArtifacts.class);
+
+        project.getPluginManager().apply(JavaHelpersPlugin.class);
+        preloadClasses = project.getObjects().property(Boolean.class).convention(false);
 
         runSimWithDebugJni = project.getObjects().property(Boolean.class);
         runSimWithDebugJni.set(false);
