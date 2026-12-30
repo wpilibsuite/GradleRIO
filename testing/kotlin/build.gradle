@@ -54,6 +54,9 @@ def deployArtifact = deploy.targets.systemcore.artifacts.wpilibJava
 
 wpi.java.runSimWithDebugJni = false
 
+// Uncomment to initialize robot classes and reachable library classes at startup.
+// wpi.java.preloadClasses = true
+
 // Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
 // Also defines JUnit 4.
 dependencies {

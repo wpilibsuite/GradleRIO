@@ -6,21 +6,25 @@ import java.util.List;
 
 import javax.inject.Inject;
 
-import org.gradle.api.artifacts.Configuration;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.plugins.JavaApplication;
 import org.gradle.api.plugins.internal.JavaPluginHelper;
 import org.gradle.api.plugins.jvm.internal.JvmFeatureInternal;
 import org.gradle.api.provider.Property;
-import org.gradle.api.tasks.bundling.Jar;
+import org.gradle.language.base.plugins.LifecycleBasePlugin;
 import org.wpilib.deployutils.PathUtils;
 import org.wpilib.deployutils.deploy.context.DeployContext;
 import org.wpilib.gradlerio.deploy.DebuggableJavaArtifact;
 import org.wpilib.gradlerio.deploy.DeployStage;
 import org.wpilib.gradlerio.deploy.WPILibDeployPlugin;
 import org.wpilib.gradlerio.wpi.WPIExtension;
+import org.wpilib.nativeutils.java.JavaHelpersPlugin;
 
 public class WPILibJavaArtifact extends DebuggableJavaArtifact {
     public static final String CLASSPATH_PATH = "/home/systemcore/wpilib/classpath";
+
+    private static final String PRELOAD_FILE = "robotCommand.preload";
+    private final ConfigurableFileCollection preloadList;
 
     private final RobotCommandArtifact robotCommandArtifact;
 
@@ -47,6 +51,7 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
     public WPILibJavaArtifact(String name, Systemcore target) {
         super(name, target);
         systemCore = target;
+        preloadList = target.getProject().files();
         debugJni = target.getProject().getObjects().property(Boolean.class);
         debugJni.set(false);
 
@@ -68,6 +73,12 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
         robotCommandArtifact = target.getArtifacts().create("robotCommand" + name, RobotCommandArtifact.class, art -> {
             art.setRobotCommandFunc(this::generateStartCommand);
             art.setArgFileFunc(this::generateArgFile);
+            art.dependsOn(preloadList);
+            art.getPredeploy().add(ctx -> {
+                if (!preloadList.isEmpty()) {
+                    ctx.put(preloadList.getSingleFile(), PRELOAD_FILE, null);
+                }
+            });
             art.dependsOn(getJarProvider());
             art.dependsOn(getConfigurationProvider());
             art.dependsOn(this.getDeployTask());
@@ -117,6 +128,12 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
         setConfiguration(mainFeature.getRuntimeClasspathConfiguration());
         setJar(mainFeature.getJarTask().get());
         this.mainClass.set(javaApplication.getMainClass());
+
+        var project = getTarget().getProject();
+        var enabled = project.getExtensions().getByType(WPIExtension.class).getJava().getPreloadClasses();
+        var generate = project.getTasks().named(JavaHelpersPlugin.PRELOAD_TASK);
+        preloadList.from(enabled.map(value -> value ? generate : List.of()));
+        project.getTasks().named(LifecycleBasePlugin.ASSEMBLE_TASK_NAME).configure(t -> t.dependsOn(preloadList));
     }
 
     public RobotCommandArtifact getRobotCommandArtifact() {
@@ -139,6 +156,9 @@ public class WPILibJavaArtifact extends DebuggableJavaArtifact {
         List<String> args = new ArrayList<>();
         args.addAll(gcType.getGcArguments());
         args.addAll(jvmArgs);
+        if (!preloadList.isEmpty()) {
+            args.add("-Dwpilib.preloadFile=" + PathUtils.combine(ctx.getWorkingDir(), PRELOAD_FILE));
+        }
 
         args.add("-cp \"\\");
 

@@ -123,6 +123,36 @@ plugins {
 
 The latest version can be obtained from here: https://plugins.gradle.org/plugin/org.wpilib.GradleRIO
 
+## Preloading Java classes on Systemcore
+
+Preloading is off by default. To move some class loading and static initialization
+to robot startup, add this line to `build.gradle` and redeploy.
+
+```groovy
+wpi.java.preloadClasses = true
+```
+
+GradleRIO builds a list from every class in the robot JAR and follows bytecode
+references into runtime dependencies. Run `./gradlew generatePreloadList` to inspect
+`build/preload/classes.txt`. Deployment uploads the list beside `robotCommand.args`.
+RobotBase uses ClassPreloader after HAL initialization and before constructing the
+robot. Desktop simulation and tests keep their usual startup behavior.
+
+Code loaded through reflection may require an explicit inclusion. To configure
+the scan, add a task block to the same build file.
+
+```groovy
+generatePreloadList {
+    includeClasses.add('vendor.driver.ReflectiveFactory')
+    excludePrefixes.add('vendor.tools.')
+}
+```
+
+To include every deployed library class, set `includeAll = true` inside this
+block. This can increase startup time and memory use, and can run static
+initializers for libraries the robot never uses. Check that the selected
+classes can initialize before the robot constructor runs.
+
 ## Using alternate garbage collector
 
 GradleRIO has built in settings for several different garbage collectors. The G1 Garbage Collector was used for 2023. The Serial Garbage Collector is used for 2024. A list of all Garbage Collectors and settings that GradleRIO has built-in support for setting is available at: https://github.com/wpilibsuite/GradleRIO/blob/main/src/main/java/edu/wpi/first/gradlerio/deploy/systemcore/GarbageCollectorType.java. To use another Garbage Collector, in the WPILibJavaArtifact block, add `gcType = ` and set it to the value found in the `GarbageCollectorType` enum.
