@@ -3,7 +3,6 @@ package org.wpilib.gradlerio.simulation;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -17,6 +16,7 @@ import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.model.ObjectFactory;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.TaskAction;
@@ -33,7 +33,13 @@ import org.wpilib.vscode.dependencies.SourceContainingNativeDependencySet;
 
 public class NativeExternalSimulationTask extends DefaultTask {
 
-    private final List<NativeBinarySpec> binaries = new ArrayList<>();
+    // Resolve model objects into plain values before Gradle stores the task.
+    private final transient List<NativeBinarySpec> binaries = new ArrayList<>();
+    private final Provider<List<BinaryInfo>> binaryInfo;
+    private final Provider<Map<String, String>> environment;
+
+    public record BinaryInfo(String name, String launchfile, boolean clang, File directory,
+            List<HalSimPair> libraries, List<File> srcpaths, List<File> headerpaths, List<File> libsrcpaths) {}
 
     @Internal
     public List<NativeBinarySpec> getBinaries() {
@@ -56,6 +62,11 @@ public class NativeExternalSimulationTask extends DefaultTask {
         Callable<Object[]> cbl = () -> binaries.stream().map(this::getInstallForBinary).toArray();
         dependsOn(cbl);
         simulationFile = objects.fileProperty();
+        String projectName = getProject().getName();
+        SimulationExtension sim = getProject().getExtensions().getByType(WPIExtension.class).getSim();
+        environment = getProject().provider(sim::getEnvironment);
+        binaryInfo = getProject().provider(() -> binaries.stream()
+                .map(binary -> describeBinary(binary, projectName, sim)).toList());
     }
 
     private final RegularFileProperty simulationFile;
@@ -91,48 +102,44 @@ public class NativeExternalSimulationTask extends DefaultTask {
         }
     }
 
+    private BinaryInfo describeBinary(NativeBinarySpec binary, String projectName, SimulationExtension sim) {
+        InstallExecutable install = getInstallForBinary(binary);
+
+        String name = binary.getComponent().getName() + " (in project " + projectName + ")";
+
+        String launchfile = install.getInstalledExecutable().get().getAsFile().getAbsolutePath();
+        boolean clang = binary.getToolChain() instanceof Clang;
+
+        List<File> srcpaths = new ArrayList<>();
+        List<File> headerpaths = new ArrayList<>();
+        List<File> libsrcpaths = new ArrayList<>();
+
+        for (HeaderExportingSourceSet sourceSet : binary.getInputs().withType(HeaderExportingSourceSet.class)) {
+            srcpaths.addAll(sourceSet.getSource().getSrcDirs());
+            srcpaths.addAll(sourceSet.getExportedHeaders().getSrcDirs());
+        }
+
+        for (NativeDependencySet ds : binary.getLibs()) {
+            headerpaths.addAll(ds.getIncludeRoots().getFiles());
+
+            if (ds instanceof SourceContainingNativeDependencySet) {
+                SourceContainingNativeDependencySet scnDs = (SourceContainingNativeDependencySet)ds;
+                libsrcpaths.addAll(scnDs.getSourceRoots().getFiles());
+            }
+        }
+
+        return new BinaryInfo(name, launchfile, clang, install.getInstallDirectory().get().getAsFile(),
+                sim.getHalSimLibraries(binary.getBuildType().getName().contains("debug")), srcpaths, headerpaths, libsrcpaths);
+    }
+
     @TaskAction
     public void execute() throws IOException {
-        SimulationExtension sim = getProject().getExtensions().getByType(WPIExtension.class).getSim();
-
         List<SimInfo> simInfo = new ArrayList<>();
-
-
-        Map<String, String> env = sim.getEnvironment();
-
-        for (NativeBinarySpec binary : binaries) {
-            InstallExecutable install = getInstallForBinary(binary);
-
-            String name =  binary.getComponent().getName() + " (in project " + getProject().getName() + ")";
-
-            String launchfile = install.getInstalledExecutable().get().getAsFile().getAbsolutePath();
-            boolean clang = binary.getToolChain() instanceof Clang;
-
-            List<File> srcpaths = new ArrayList<>();
-            List<File> headerpaths = new ArrayList<>();
-            List<File> libsrcpaths = new ArrayList<>();
-
-            for (HeaderExportingSourceSet sourceSet : binary.getInputs().withType(HeaderExportingSourceSet.class)) {
-                srcpaths.addAll(sourceSet.getSource().getSrcDirs());
-                srcpaths.addAll(sourceSet.getExportedHeaders().getSrcDirs());
-            }
-
-            // Get all folders in install dir
-            List<File> libpaths = new ArrayList<>(Arrays.asList(install.getInstallDirectory().get().getAsFile().listFiles(f -> f.isDirectory())));
-            libpaths.add(install.getInstallDirectory().get().getAsFile());
-
-            for (NativeDependencySet ds : binary.getLibs()) {
-                headerpaths.addAll(ds.getIncludeRoots().getFiles());
-
-                if (ds instanceof SourceContainingNativeDependencySet) {
-                    SourceContainingNativeDependencySet scnDs = (SourceContainingNativeDependencySet)ds;
-                    libsrcpaths.addAll(scnDs.getSourceRoots().getFiles());
-                }
-            }
-
-            List<HalSimPair> extensions = sim.getHalSimLocations(libpaths, binary.getBuildType().getName().contains("debug"));
-
-            simInfo.add(new SimInfo(name, extensions, launchfile, clang, env, srcpaths, headerpaths, libpaths, libsrcpaths));
+        for (BinaryInfo binary : binaryInfo.get()) {
+            List<File> libpaths = NativeSimulationTask.getLibraryPaths(binary.directory());
+            List<HalSimPair> extensions = SimulationExtension.getHalSimLocations(libpaths, binary.libraries());
+            simInfo.add(new SimInfo(binary.name(), extensions, binary.launchfile(), binary.clang(), environment.get(),
+                    binary.srcpaths(), binary.headerpaths(), libpaths, binary.libsrcpaths()));
         }
 
         GsonBuilder builder = new GsonBuilder();

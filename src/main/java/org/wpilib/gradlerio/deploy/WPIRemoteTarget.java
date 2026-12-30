@@ -36,7 +36,7 @@ public abstract class WPIRemoteTarget extends StagedDeployTarget {
         return buildType;
     }
 
-    public final TaskProvider<TargetDebugFileTask> debugFileTask;
+    public final transient TaskProvider<TargetDebugFileTask> debugFileTask;
 
     public TaskProvider<TargetDebugFileTask> getDebugFileTask() {
         return debugFileTask;
@@ -54,11 +54,12 @@ public abstract class WPIRemoteTarget extends StagedDeployTarget {
         debugFileTask = project.getTasks().register("writeTargetDebugInfo" + name, TargetDebugFileTask.class, t -> {
             t.getDebugFile().set(project.getLayout().getBuildDirectory().file("debug/" + name + ".json"));
             t.setTarget(this);
+            t.usesService(getStorageServiceProvider());
             t.dependsOn(getTargetDiscoveryTask());
         });
         firstExtension.getDebugFileTask().configure(t -> {
-            t.getTargets().add(this);
-            t.dependsOn(debugFileTask);
+            t.getTargetFiles().put(name, debugFileTask.flatMap(TargetDebugFileTask::getDebugFile)
+                    .map(file -> file.getAsFile().getAbsolutePath()));
         });
     }
 

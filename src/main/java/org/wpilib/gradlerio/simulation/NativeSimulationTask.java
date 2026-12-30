@@ -10,6 +10,7 @@ import java.util.concurrent.Callable;
 import javax.inject.Inject;
 
 import org.gradle.api.GradleException;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.AbstractExecTask;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.TaskAction;
@@ -20,7 +21,11 @@ import org.wpilib.gradlerio.wpi.WPIExtension;
 import org.wpilib.gradlerio.wpi.simulation.SimulationExtension;
 
 public abstract class NativeSimulationTask extends AbstractExecTask<NativeSimulationTask> {
-    private final List<NativeBinarySpec> binaries = new ArrayList<>();
+    // The software model is only needed to build the task graph and calculate the launch details.
+    private final transient List<NativeBinarySpec> binaries = new ArrayList<>();
+    private final Provider<List<LaunchInfo>> launches;
+
+    public record LaunchInfo(File script, File directory, List<HalSimPair> libraries) {}
 
     @Internal
     public List<NativeBinarySpec> getBinaries() {
@@ -35,33 +40,41 @@ public abstract class NativeSimulationTask extends AbstractExecTask<NativeSimula
         }
     }
 
-    private final Callable<Object[]> cbl;
-
     @Inject
     public NativeSimulationTask() {
         super(NativeSimulationTask.class);
         getOutputs().upToDateWhen(spec -> false);
-        cbl = () -> binaries.stream().map(this::getInstallForBinary).toArray();
-        dependsOn(cbl);
+        dependsOn((Callable<Object[]>) () -> binaries.stream().map(this::getInstallForBinary).toArray());
+        SimulationExtension sim = getProject().getExtensions().getByType(WPIExtension.class).getSim();
+        launches = getProject().provider(() -> binaries.stream().map(binary -> {
+            InstallExecutable install = getInstallForBinary(binary);
+            return new LaunchInfo(install.getRunScriptFile().get().getAsFile(),
+                    install.getInstallDirectory().get().getAsFile(),
+                    sim.getHalSimLibraries(binary.getBuildType().getName().contains("debug")));
+        }).toList());
+    }
+
+    static List<File> getLibraryPaths(File directory) {
+        File[] subdirectories = directory.listFiles(File::isDirectory);
+        if (subdirectories == null) {
+            throw new GradleException("Cannot list native installation directory " + directory);
+        }
+        List<File> paths = new ArrayList<>(Arrays.asList(subdirectories));
+        paths.add(directory);
+        return paths;
     }
 
     @TaskAction
     @Override
     protected void exec() {
-        if (binaries.size() != 1) {
+        List<LaunchInfo> launchInfo = launches.get();
+        if (launchInfo.size() != 1) {
             throw new GradleException("Must have 1 and only 1 binary");
         }
-        NativeExecutableBinarySpec binary = (NativeExecutableBinarySpec)binaries.get(0);
-        InstallExecutable install = (InstallExecutable)binary.getTasks().getInstall();
-
-        setExecutable(install.getRunScriptFile().get().getAsFile());
-
-        List<File> libpaths = new ArrayList<>(Arrays.asList(install.getInstallDirectory().get().getAsFile().listFiles(f -> f.isDirectory())));
-        libpaths.add(install.getInstallDirectory().get().getAsFile());
-
-        SimulationExtension sim = getProject().getExtensions().getByType(WPIExtension.class).getSim();
-
-        List<HalSimPair> extensions = sim.getHalSimLocations(libpaths, binary.getBuildType().getName().contains("debug"));
+        LaunchInfo launch = launchInfo.get(0);
+        setExecutable(launch.script());
+        List<HalSimPair> extensions = SimulationExtension.getHalSimLocations(getLibraryPaths(launch.directory()),
+                launch.libraries());
         Optional<String> extensionString = extensions.stream().filter(x -> x.defaultEnabled).map(x -> x.libName).reduce((a, b) -> a + File.pathSeparator + b);
         if (extensionString.isPresent()) {
             environment("HALSIM_EXTENSIONS", extensionString.get());

@@ -90,6 +90,7 @@ public class WPIExtension {
             EclipseModel eclipse = project.getExtensions().getByType(EclipseModel.class);
             EclipseClasspath eclipseClasspath = eclipse.getClasspath();
             eclipseClasspath.containers("org.eclipse.buildship.core.gradleclasspathcontainer");
+            var logger = project.getLogger();
             eclipseClasspath.getFile().whenMerged(cp -> {
                 if (cp instanceof org.gradle.plugins.ide.eclipse.model.Classpath ecp) {
                     List<ClasspathEntry> entries = ecp.getEntries();
@@ -100,7 +101,7 @@ public class WPIExtension {
                     // So we force every modular dependency that's on the Eclipse classpath to be on the module path
                     entries.forEach(entry -> {
                         if (entry instanceof org.gradle.plugins.ide.eclipse.model.Library lib) {
-                            if (WPIModulesPlugin.isModuleLike(new File(lib.getPath()), project.getLogger())) {
+                            if (WPIModulesPlugin.isModuleLike(new File(lib.getPath()), logger)) {
                                 lib.getEntryAttributes().put("module", true);
                             }
                         }

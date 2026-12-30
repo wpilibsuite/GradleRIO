@@ -6,26 +6,25 @@ import java.util.Map;
 
 import org.gradle.api.Action;
 import org.gradle.api.Task;
-import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.Directory;
 import org.gradle.api.provider.Provider;
 import org.gradle.internal.os.OperatingSystem;
 import org.gradle.process.JavaForkOptions;
 
 public class TestTaskDoFirstAction implements Action<Task> {
 
-    private final JavaForkOptions t;
-    private final Provider<DirectoryProperty> extract;
+    private final Provider<Directory> extract;
 
-    public TestTaskDoFirstAction(JavaForkOptions t, Provider<DirectoryProperty> extract) {
-        this.t = t;
+    public TestTaskDoFirstAction(Provider<Directory> extract) {
         this.extract = extract;
     }
 
     @Override
-    public void execute(Task arg0) {
+    public void execute(Task task) {
+        JavaForkOptions t = (JavaForkOptions) task;
         Map<String, String> env = new HashMap<>();
 
-        String ldpath = extract.get().get().getAsFile().getAbsolutePath();
+        String ldpath = extract.get().getAsFile().getAbsolutePath();
 
         if (OperatingSystem.current().isUnix()) {
             env.put("LD_LIBRARY_PATH", ldpath);

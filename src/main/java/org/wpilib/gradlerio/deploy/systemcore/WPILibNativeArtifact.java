@@ -23,7 +23,7 @@ public class WPILibNativeArtifact extends DebuggableNativeArtifact {
     private final List<String> arguments = new ArrayList<>();
     private final Systemcore systemCore;
 
-    private final Property<NativeExecutableSpec> componentSpec;
+    private final transient Property<NativeExecutableSpec> componentSpec;
 
     public Property<NativeExecutableSpec> getComponent() {
         return componentSpec;

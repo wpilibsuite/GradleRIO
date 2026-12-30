@@ -9,6 +9,7 @@ import org.codehaus.groovy.runtime.IOGroovyMethods;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.file.Directory;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
@@ -22,6 +23,7 @@ public class CppToolRunTask extends DefaultTask implements SingletonTask {
     private final Property<String> toolName;
     private final DirectoryProperty toolsFolder;
     private final ExecOperations operations;
+    private final Directory projectDirectory;
 
     @Internal
     public Property<String> getToolName() {
@@ -34,12 +36,13 @@ public class CppToolRunTask extends DefaultTask implements SingletonTask {
     }
 
     @Inject
-    public CppToolRunTask(ObjectFactory objects, ExecOperations execOperations) {
+    public CppToolRunTask(ObjectFactory objects, ExecOperations execOperations, ProjectLayout layout) {
         setGroup("GradleRIO");
 
         this.toolName = objects.property(String.class);
         toolsFolder = objects.directoryProperty();
         operations = execOperations;
+        projectDirectory = layout.getProjectDirectory();
     }
 
     @TaskAction
@@ -56,7 +59,7 @@ public class CppToolRunTask extends DefaultTask implements SingletonTask {
     }
 
     private String getArgumentPath(String toolNameLower) {
-        return new File(getProject().getProjectDir(), "." + toolNameLower).getAbsolutePath();
+        return projectDirectory.file("." + toolNameLower).getAsFile().getAbsolutePath();
     }
 
     private void runToolWindows() {

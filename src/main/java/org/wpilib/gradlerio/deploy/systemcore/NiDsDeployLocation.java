@@ -31,7 +31,6 @@ public class NiDsDeployLocation extends SshDeployLocation {
 
     private String dsAddress = "localhost";
     private Optional<String> cachedAddress = Optional.empty();
-    private ETLogger log = ETLoggerFactory.INSTANCE.create("NiDsDeployLocation");
     private int timeout = 1000;
     private int port = 1742;
 
@@ -79,6 +78,7 @@ public class NiDsDeployLocation extends SshDeployLocation {
     }
 
     private String determineAddress() {
+        ETLogger log = ETLoggerFactory.INSTANCE.create("NiDsDeployLocation");
         log.debug("NI Driver Station: Attempting to determine robot IP address");
         try (Socket socket = new Socket()) {
             InetAddress addr = InetAddress.getByName(dsAddress);

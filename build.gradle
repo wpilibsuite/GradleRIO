@@ -81,6 +81,7 @@ apply from: 'versionupdates.gradle'
 def examplesFolder = file("$rootDir/testing")
 
 tasks.register('PatchExamples') {
+    def pluginVersion = project.version.toString()
     doLast {
         String regex = "(id\\s*?[\\\"|\\']org\\.wpilib\\.GradleRIO[\\\"|\\'].*?version\\s*?[\\\"|\\'])(.+?)([\\\"|\\'])";
 
@@ -89,7 +90,7 @@ tasks.register('PatchExamples') {
                 def buildGradleFile = new File(file, 'build.gradle')
                 if (buildGradleFile.exists() && buildGradleFile.isFile()) {
                     def text = buildGradleFile.text
-                    text = text.replaceAll(regex, "id \"org.wpilib.GradleRIO\" version \"${version}\"")
+                    text = text.replaceAll(regex, "id \"org.wpilib.GradleRIO\" version \"${pluginVersion}\"")
                     buildGradleFile.text = text
                 }
             }

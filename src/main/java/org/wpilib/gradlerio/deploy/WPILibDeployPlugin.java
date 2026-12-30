@@ -48,8 +48,6 @@ public class WPILibDeployPlugin implements Plugin<Project> {
         this.project = project;
 
         project.getPluginManager().apply(DeployUtils.class);
-        // TODO
-        //project.getPluginManager().apply(RioLogPlugin.class);
 
         DeployExtension deployExtension = project.getExtensions().getByType(DeployExtension.class);
 

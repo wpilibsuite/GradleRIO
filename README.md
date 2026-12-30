@@ -62,6 +62,13 @@ To skip this check, set `checkImage = false` in the Systemcore target block.
 
 **At Competition? Connected to the Robot?** Run with the `--offline` flag. e.g. `./gradlew deploy --offline`
 
+### Configuration cache
+
+Use `./gradlew build --configuration-cache` to store the build configuration for
+Java, Kotlin, and C++ projects. Repeat the same command to reuse it. Simulation
+and deployment also support the configuration cache. Deployment discovers the
+target on each run, including when Gradle reuses a saved configuration.
+
 ## IDE Support
 
 ### Visual Studio Code:

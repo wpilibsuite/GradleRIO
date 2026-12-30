@@ -19,7 +19,7 @@ import org.wpilib.deployutils.deploy.target.RemoteTarget;
 import org.wpilib.gradlerio.deploy.WPILibDeployPlugin;
 
 public class WPILibJNILibraryArtifact extends FileCollectionArtifact {
-    private Property<Configuration> configuration;
+    private final transient Property<Configuration> configuration;
     private boolean zipped;
     private PatternFilterable filter;
 
@@ -37,13 +37,7 @@ public class WPILibJNILibraryArtifact extends FileCollectionArtifact {
             return getFiles().isPresent() && !getFiles().get().isEmpty() && !getFiles().get().getFiles().isEmpty();
         });
 
-        getPreWorkerThread().add(cfg -> {
-            if (!configuration.isPresent()) {
-                return;
-            }
-            getFiles().set(computeFiles());
-
-        });
+        getFiles().convention(target.getProject().provider(() -> configuration.isPresent() ? computeFiles() : null));
 
         getPostdeploy().add(ctx -> {
             WPILibDeployPlugin.ownDirectory(ctx, WPILibDeployPlugin.LIB_DEPLOY_DIR);

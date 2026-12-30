@@ -12,34 +12,27 @@ import com.google.gson.GsonBuilder;
 import org.codehaus.groovy.runtime.ResourceGroovyMethods;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.file.RegularFileProperty;
-import org.gradle.api.model.ObjectFactory;
-import org.gradle.api.tasks.Internal;
+import org.gradle.api.provider.MapProperty;
+import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.TaskAction;
 
 public abstract class DebugFileTask extends DefaultTask {
-    private final List<WPIRemoteTarget> targets = new ArrayList<>();
-
-    @Internal
-    public List<WPIRemoteTarget> getTargets() {
-        return targets;
-    }
+    @Input
+    public abstract MapProperty<String, String> getTargetFiles();
 
     @OutputFile
     public abstract RegularFileProperty getDebugFile();
 
     @Inject
-    public DebugFileTask(ObjectFactory objects) {
+    public DebugFileTask() {
         getOutputs().upToDateWhen(spec -> false);
     }
 
     @TaskAction
     public void execute() throws IOException {
         List<DebugInfo> debugInfo = new ArrayList<>();
-        for (WPIRemoteTarget wpiRemoteTarget : targets) {
-            File debugFile = wpiRemoteTarget.debugFileTask.get().getDebugFile().get().getAsFile();
-            debugInfo.add(new DebugInfo(wpiRemoteTarget.getName(), debugFile.getAbsolutePath()));
-        }
+        getTargetFiles().get().forEach((name, path) -> debugInfo.add(new DebugInfo(name, path)));
         GsonBuilder builder = new GsonBuilder();
         builder.setPrettyPrinting();
         File outputFile = getDebugFile().get().getAsFile();

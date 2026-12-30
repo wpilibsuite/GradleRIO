@@ -53,8 +53,26 @@ String mavenDevRegex = "this\\.useDevelopment\\s*=\\s*(true|false)"
 String currentUseDevelopmentRegex = "def currentUseDevelopment\\s*=\\s*(true|false)"
 
 tasks.register('UpdateVersions') {
+  def mavenExtFile = file('src/main/java/org/wpilib/gradlerio/wpi/WPIMavenExtension.java')
+  def thisFile = file('versionupdates.gradle')
+  def extFile = file('src/main/java/org/wpilib/gradlerio/wpi/WPIVersionsExtension.java')
+  def pluginBuildFile = file('build.gradle')
+  def versionsArtifact = configurations.gradleRioVersions.incoming.artifacts.resolvedArtifacts.map { artifacts ->
+    def matches = artifacts.findAll {
+      def id = it.id.componentIdentifier
+      id instanceof ModuleComponentIdentifier && id.group == 'org.wpilib' && id.module == 'wpilib-versions'
+    }
+    if (matches.size() != 1) {
+      throw new GradleException("Expected one org.wpilib:wpilib-versions artifact, found ${matches.size()}")
+    }
+    def artifact = matches.first()
+    [file: artifact.file, version: artifact.id.componentIdentifier.version]
+  }
+  def versionCatalogFiles = zipTree(versionsArtifact.map { it.file }).matching {
+    include 'libs.versions.toml'
+  }
+
   doLast {
-    def mavenExtFile = file('src/main/java/org/wpilib/gradlerio/wpi/WPIMavenExtension.java')
     def mavenExtText = mavenExtFile.text
     def toSet = "this.useDevelopment = false"
     if (useDevelopment) {
@@ -63,7 +81,6 @@ tasks.register('UpdateVersions') {
 
     mavenExtFile.text = mavenExtText.replaceAll(mavenDevRegex, toSet)
 
-    def thisFile = file('versionupdates.gradle')
     def gradleToSet = "def currentUseDevelopment"
 
     if (useDevelopment) {
@@ -73,21 +90,7 @@ tasks.register('UpdateVersions') {
     }
     thisFile.text = thisFile.text.replaceAll(currentUseDevelopmentRegex, gradleToSet)
 
-
-    def extFile = file('src/main/java/org/wpilib/gradlerio/wpi/WPIVersionsExtension.java')
     def extText = extFile.text
-
-    def versionsArtifacts = configurations.gradleRioVersions.resolvedConfiguration.resolvedArtifacts.findAll {
-      it.moduleVersion.id.group == 'org.wpilib' && it.name == 'wpilib-versions'
-    }
-    if (versionsArtifacts.size() != 1) {
-      throw new GradleException("Expected one org.wpilib:wpilib-versions artifact, found ${versionsArtifacts.size()}")
-    }
-
-    def versionsArtifact = versionsArtifacts.first()
-    def versionCatalogFiles = zipTree(versionsArtifact.file).matching {
-      include 'libs.versions.toml'
-    }.files
     if (versionCatalogFiles.size() != 1) {
       throw new GradleException("Expected wpilib-versions to contain one libs.versions.toml, found ${versionCatalogFiles.size()}")
     }
@@ -107,7 +110,7 @@ tasks.register('UpdateVersions') {
     }
 
     def resolvedVersionMap = wpilibVersionKeys.collectEntries { key ->
-      [(key): versionsArtifact.moduleVersion.id.version]
+      [(key): versionsArtifact.get().version]
     }
     thirdPartyVersionMap.each { key, catalogKey ->
       def resolvedVersion = catalogVersions[catalogKey]
@@ -123,12 +126,11 @@ tasks.register('UpdateVersions') {
     }
     extFile.text = extText
 
-    def buildFile = file('build.gradle')
-    def buildText = buildFile.text
+    def buildText = pluginBuildFile.text
     resolvedVersionMap.each { key, value ->
       def localBuildRegex = buildRegex.replace('placeholder', key)
       buildText = buildText.replaceAll(localBuildRegex, "def ${key} = \"${value}\"".toString())
     }
-    buildFile.text = buildText
+    pluginBuildFile.text = buildText
   }
 }
