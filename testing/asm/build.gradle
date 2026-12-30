@@ -1,7 +1,7 @@
 
 plugins {
     id "assembler"
-    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
+    id "org.wpilib.GradleRIO" version "2027.1-1.1-beta"
 }
 
 def projectFolder = project.buildFile.parentFile
