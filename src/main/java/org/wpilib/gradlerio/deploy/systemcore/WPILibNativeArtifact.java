@@ -56,7 +56,8 @@ public class WPILibNativeArtifact extends DebuggableNativeArtifact {
         });
 
         robotCommandArtifact = target.getArtifacts().create("robotCommand" + name, RobotCommandArtifact.class, art -> {
-            art.setRobotCommandFunc(this::generateStartCommand);
+            art.setRobotCommandFunc(ctx -> generateStartCommand(ctx, false));
+            art.setRobotDebugCommandFunc(ctx -> generateStartCommand(ctx, true));
             art.dependsOn(getInstallTaskProvider());
         });
 
@@ -87,12 +88,11 @@ public class WPILibNativeArtifact extends DebuggableNativeArtifact {
         return arguments;
     }
 
-    private String generateStartCommand(DeployContext ctx) {
+    private String generateStartCommand(DeployContext ctx, boolean debug) {
         StringBuilder builder = new StringBuilder();
         builder.append("LD_LIBRARY_PATH=\"");
         builder.append(WPILibDeployPlugin.LIB_DEPLOY_DIR);
         builder.append("\" ");
-        boolean debug = systemCore.getDebug().get();
         if (debug) {
             builder.append("gdbserver :");
             builder.append(getDebugPort());
